@@ -154,6 +154,10 @@ func TestOmniaBelowMissions(t *testing.T) {
 	}
 	s.active[1] = make([]fissure.Event, 10)
 	l := s.layout(708, 360)
+	s.scroll(l, 1, 10)
+	if s.offset[1] != 7 {
+		t.Fatal("expected to scroll to the final three missions", s.offset)
+	}
 	for i, r := range l.omnia {
 		p := l.panels[i]
 		if r.top < p.bottom || r.bottom > l.height || r.left < p.left || r.right > p.right || r.height() < 18 {
@@ -164,4 +168,39 @@ func TestOmniaBelowMissions(t *testing.T) {
 	if s.layout(708, 360).omnia != [2]box{} || s.ticking() {
 		t.Fatal("estimates leaked into Filters")
 	}
+}
+
+func TestMinimumActiveWindowAt80Percent(t *testing.T) {
+	s := testScreen(t)
+	now := time.Now()
+	s.view.NextOmnia = map[fissure.Mode]time.Time{fissure.Normal: now.Add(time.Hour), fissure.SteelPath: now.Add(time.Minute)}
+	for i := range s.active {
+		s.active[i] = make([]fissure.Event, 3)
+	}
+	check := func(width, height int) {
+		t.Helper()
+		l := s.layout(width, height)
+		if r, n := l.warningRow, len(l.warnings); n > 0 && (r.left < l.tabs[1].right || r.top+n*r.height() > l.panels[0].top) {
+			t.Errorf("%d warnings overlap tabs or missions", n)
+		}
+		for i, p := range l.panels {
+			if p.limit() != 0 || p.bottom > l.height {
+				t.Errorf("%dx%d: %s cannot show three missions with %d warnings", width, height, modeNames[i], len(l.warnings))
+			}
+		}
+		for i, r := range l.omnia {
+			if s.view.NextOmnia != nil && (r.top < l.panels[i].bottom || r.bottom > l.height || r.height() < 18) {
+				t.Errorf("%dx%d: %s estimate clipped or overlapping missions", width, height, modeNames[i])
+			}
+		}
+	}
+	check(718, 353)
+	check(716, 352)
+	s.view.NotificationError = "disabled"
+	check(716, 352)
+	s.view.SettingsError = "read only"
+	check(716, 352)
+	s.view.FeedError = "offline"
+	s.view.NextOmnia = nil
+	check(716, 352)
 }

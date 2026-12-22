@@ -55,8 +55,8 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 		c.text(b.span(x+w+6, b.right-x-w-6), count, medium, 0xffda8b, left)
 	}
 	for i, line := range l.warnings {
-		y := nav.bottom + 8 + 22*i
-		c.text(box{18, y, l.width - 18, y + 22}, line, regular, 0xffb298, left)
+		r := l.warningRow
+		c.text(r.band(r.top+i*r.height(), r.height()), line, regular, 0xffb298, left)
 	}
 	if s.filters {
 		c.text(l.search.span(17, l.requiem[0].left-17), "Include Requiem", medium, foreground, left)

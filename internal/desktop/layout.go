@@ -20,6 +20,7 @@ const (
 	scrollGutter     = 15
 	filterLabelWidth = 164
 	wideModeWidth    = 72
+	omniaHeight      = 28
 )
 
 func (p panel) more() box { return box{p.right - 103, p.top + 4, p.right - 9, p.top + 44} }
@@ -42,16 +43,26 @@ type layout struct {
 	search        box
 	panels        []panel
 	warnings      []string
+	warningRow    box
 }
 
 func (s *screen) layout(width, height int) layout {
 	l := layout{width: width, height: height, warnings: warnings(s.view)}
 	l.tabs = [2]box{{20, 12, 101, 44}, {104, 12, 169, 44}}
+	columns, header, row := 3, 48, 72
 	top := l.tabs[0].bottom + 12
 	if n := len(l.warnings); n > 0 {
-		top += n*22 + 12
+		belowWarnings := top + n*22 + 12
+		if !s.filters && height-belowWarnings < header+3*row+omniaHeight {
+			const lineHeight = 20
+			y := max(4, l.tabs[0].midY()-n*lineHeight/2)
+			l.warningRow = box{l.tabs[1].right + 18, y, width - 18, y + lineHeight}
+			top = max(top, y+n*lineHeight+4)
+		} else {
+			l.warningRow = box{18, top, width - 18, top + 22}
+			top = belowWarnings
+		}
 	}
-	columns, header, row := 3, 48, 72
 	modeWidth := 0
 	if s.filters {
 		columns, header, row = 2, 81, 40
@@ -75,9 +86,9 @@ func (s *screen) layout(width, height int) layout {
 		body := top + header
 		footer := 0
 		if !s.filters && i < len(l.omnia) && !s.view.NextOmnia[modes[i]].IsZero() {
-			footer = 34
+			footer = omniaHeight
 		}
-		n := max(1, (height-16-body-footer)/row)
+		n := max(1, (height-body-max(16, footer))/row)
 		bottom := body + min(n, count)*row
 		if count == 0 {
 			bottom = body + 76
