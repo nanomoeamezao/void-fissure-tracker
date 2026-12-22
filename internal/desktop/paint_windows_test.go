@@ -64,6 +64,34 @@ func TestIndirectNodeLabelsFit(t *testing.T) {
 	}
 }
 
+func TestExpandLinkBackground(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := testScreen(t)
+	s.filters = true
+	s.expanded[0] = true
+	s.rebuild()
+	l := s.layout(834, 360)
+	for _, dpi := range []int{96, 120, 144} {
+		c, err := newCanvas(px(l.width, dpi), px(l.height, dpi), dpi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, p := range l.panels {
+			a := action{kind: expandList, panel: i}
+			c.draw(s, l, time.Time{}, a, action{})
+			gdi.NewProc("GdiFlush").Call()
+			pixels := unsafe.Slice((*uint32)(c.bits), c.width*c.height)
+			r := p.more()
+			y := px(r.top+10, dpi) * c.width
+			if pixels[y+px(r.midX(), dpi)] != pixels[y+px(r.left-4, dpi)] {
+				t.Errorf("panel %d at %d dpi has a separate hover background", i, dpi)
+			}
+		}
+		c.close()
+	}
+}
+
 func TestNativePaint(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

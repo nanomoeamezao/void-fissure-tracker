@@ -8,11 +8,12 @@ import (
 )
 
 const (
-	foreground = 0xeef2f8
-	muted      = 0xa1aec2
-	panelColor = 0x1a222f
-	border     = 0x313c4b
-	focusColor = 0x85b8f5
+	foreground  = 0xeef2f8
+	muted       = 0xa1aec2
+	panelColor  = 0x1a222f
+	headerColor = 0x232f3f
+	border      = 0x313c4b
+	focusColor  = 0x85b8f5
 )
 
 var accents = [3]uint32{0x92caff, 0xffcb87, 0xc6a9ff}
@@ -57,8 +58,6 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 		c.text(box{18, y, l.width - 18, y + 22}, line, regular, 0xffb298, left)
 	}
 	if s.filters {
-		hint := nav.span(nav.right+18, l.width-nav.right-34)
-		c.text(hint, "Match any checked mission type or node. A bar in a checkbox means the type covers that node.", regular, 0xbac6d6, left)
 		c.text(l.search.span(17, l.requiem[0].left-17), "Include Requiem", medium, foreground, left)
 		for col, r := range l.requiem {
 			target := action{kind: requiemToggle, col: col}
@@ -79,8 +78,8 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 		c.fill(p.box, border, 9)
 		inside := p.inset(1)
 		c.fill(inside, panelColor, 8)
-		c.fill(inside.band(inside.top, 47), 0x232f3f, 8)
-		c.fill(inside.band(p.top+18, 30), 0x232f3f, 0)
+		c.fill(inside.band(inside.top, 47), headerColor, 8)
+		c.fill(inside.band(p.top+18, 30), headerColor, 0)
 		c.fill(inside.band(p.top+47, 1), 0x374353, 0)
 		name := modeNames[i]
 		if s.filters {
@@ -91,15 +90,18 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 				if s.expanded[i] {
 					label = "Show fewer"
 				}
-				b := p.more().inset(5)
+				b := p.more().inset(7)
 				if a == focus {
-					c.fill(b, focusColor, 5)
-					c.fill(b.inset(1), 0x232f3f, 4)
+					w := c.widthOf(label, small)
+					outline := b.span(b.right-w-6, w+12)
+					c.fill(outline, focusColor, 5)
+					c.fill(outline.inset(1), headerColor, 4)
 				}
+				ink := uint32(0xa6cfff)
 				if a == hover {
-					c.fill(b.inset(1), 0x354359, 5)
+					ink = foreground
 				}
-				c.text(b.inset(2), label, small, 0xa6cfff, right)
+				c.text(b, label, small, ink, right)
 			}
 			header := inside.band(p.top+48, 33)
 			c.fill(header, 0x171e29, 0)
