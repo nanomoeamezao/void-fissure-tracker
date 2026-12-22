@@ -83,11 +83,32 @@ func (s *State) Tick(now time.Time) []fissure.Event {
 	return out
 }
 func (s *State) Active(now time.Time) []fissure.Event {
+	type match struct {
+		mode                fissure.Mode
+		node, mission, tier string
+	}
+	longest := make(map[match]int)
 	rows := make([]fissure.Event, 0)
 	for _, e := range s.events {
-		if (e.Mode == fissure.VoidStorms || !e.Start.After(now)) && e.End.After(now) && s.watch.Matches(e) {
-			rows = append(rows, e)
+		if !e.End.After(now) || !s.watch.Matches(e) {
+			continue
 		}
+		if e.Start.After(now) {
+			if e.Mode == fissure.VoidStorms {
+				rows = append(rows, e)
+			}
+			continue
+		}
+		key := match{e.Mode, e.NodeID, e.Mission, e.Tier}
+		if i, ok := longest[key]; ok {
+			prev := rows[i]
+			if e.End.After(prev.End) || e.End.Equal(prev.End) && e.ID < prev.ID {
+				rows[i] = e
+			}
+			continue
+		}
+		longest[key] = len(rows)
+		rows = append(rows, e)
 	}
 	fissure.Sort(rows)
 	return rows

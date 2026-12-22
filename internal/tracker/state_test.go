@@ -39,12 +39,14 @@ func TestBaseline(t *testing.T) {
 	ids(t, s.Active(at(10)), "a")
 	ids(t, apply(t, s, 20, a))
 	ids(t, apply(t, s, 30, a, b, b), "b")
-	ids(t, s.Active(at(30)), "a", "b")
+	ids(t, s.Active(at(30)), "a")
 	ids(t, apply(t, s, 31, b, a))
+	ids(t, s.Active(at(31)), "a")
 }
 func TestEdit(t *testing.T) {
 	s := NewState(nil)
 	a := mission("a", 5)
+	a.Tier = "Neo"
 	apply(t, s, 10)
 	ids(t, apply(t, s, 20, mission("b", 15), a))
 	s.SetWatch(fissure.Defaults())
@@ -72,6 +74,7 @@ func TestRequiemFilterEdits(t *testing.T) {
 	newSteel, newNormal, unwatched := steel, normal, steel
 	newSteel.ID, newSteel.Start = "newSteel", at(25)
 	newNormal.ID, newNormal.Start = "newNormal", at(25)
+	newNormal.Mission = "Survival"
 	unwatched.ID, unwatched.Start, unwatched.Mission = "other", at(25), "Capture"
 	ids(t, apply(t, s, 30, regular, normal, steel, newNormal, newSteel, unwatched), "newSteel")
 
@@ -96,6 +99,22 @@ func TestBoundary(t *testing.T) {
 	ids(t, s.Active(at(100)))
 	ids(t, s.Tick(at(100)))
 }
+func TestActiveOverlap(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	first := fissure.Event{ID: "first", Mode: fissure.Normal, NodeID: "TauNode104", Mission: "Void Cascade", Tier: "Omnia", Start: at(1), End: at(70)}
+	next, steel, other, tier := first, first, first, first
+	next.ID, next.Start, next.End = "next", at(60), at(90)
+	steel.ID, steel.Mode = "steel", fissure.SteelPath
+	other.ID, other.NodeID = "other", "SolNode232"
+	tier.ID, tier.Tier = "tier", "Axi"
+
+	apply(t, s, 50, first, next, steel, other, tier)
+	ids(t, s.Active(at(59)), "tier", "first", "other", "steel")
+	ids(t, s.Tick(at(60)), "next")
+	ids(t, s.Active(at(60)), "tier", "other", "steel", "next")
+	ids(t, s.Active(at(70)), "next")
+	ids(t, s.Active(at(90)))
+}
 func TestEarlyVoidStorm(t *testing.T) {
 	storm := fissure.Event{ID: "storm", NodeID: "CrewBattleNode531", Mission: "Survival", Mode: fissure.VoidStorms, Start: at(20), End: at(100)}
 	other := storm
@@ -112,6 +131,15 @@ func TestEarlyVoidStorm(t *testing.T) {
 	ids(t, s.Active(at(20)), "storm")
 	ids(t, s.Tick(at(21)))
 	ids(t, s.Active(at(100)))
+}
+func TestUpcomingStormDoesNotHideActiveStorm(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	active := fissure.Event{ID: "active", Mode: fissure.VoidStorms, NodeID: "CrewBattleNode531", Mission: "Survival", Tier: "Neo", Start: at(1), End: at(30)}
+	upcoming := active
+	upcoming.ID, upcoming.Start, upcoming.End = "upcoming", at(20), at(90)
+	apply(t, s, 10, active, upcoming)
+	ids(t, s.Active(at(19)), "active", "upcoming")
+	ids(t, s.Active(at(20)), "upcoming")
 }
 func TestOutage(t *testing.T) {
 	s := NewState(fissure.Defaults())
@@ -140,6 +168,7 @@ func TestCollectionRecovery(t *testing.T) {
 		return e
 	}
 	old := storm("a", 2)
+	old.Tier = "Lith"
 	apply(t, s, 10, old)
 	rows, err := s.Apply(feed.Snapshot{At: at(20), Events: []fissure.Event{mission("b", 15)}, Incomplete: map[fissure.Mode]bool{fissure.VoidStorms: true}}, at(20))
 	if err != nil {
@@ -160,6 +189,7 @@ func TestActivationBeforeServerClock(t *testing.T) {
 func TestRebase(t *testing.T) {
 	s := NewState(fissure.Defaults())
 	a := mission("a", 1)
+	a.Tier = "Neo"
 	apply(t, s, 10, a)
 	s.Rebase()
 	ids(t, s.Tick(at(25)))
