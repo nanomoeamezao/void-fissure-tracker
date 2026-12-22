@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"context"
 	"golang.org/x/sys/windows"
 	"testing"
 	"time"
@@ -35,13 +34,6 @@ func TestWindowsSleepCounter(t *testing.T) {
 	}
 }
 func TestLaunch(t *testing.T) {
-	for _, hidden := range []bool{false, true} {
-		h := &host{}
-		opts := h.options(hidden)
-		if opts.StartHidden != hidden {
-			t.Fatal("startup options")
-		}
-	}
 	name := "VoidFissures.Test." + t.Name()
 	calls := 0
 	open := func() bool { calls++; return calls == 2 }
@@ -96,16 +88,6 @@ func TestMissingTrayIcon(t *testing.T) {
 	}
 }
 func TestTray(t *testing.T) {
-	hides := 0
-	h := &host{hide: func() { hides++ }}
-	o := h.options(false)
-	if !o.OnBeforeClose(context.Background()) || hides != 1 {
-		t.Fatal("expected hide")
-	}
-	h.quitting.Store(true)
-	if o.OnBeforeClose(context.Background()) {
-		t.Fatal("quit blocked")
-	}
 	if trayCommand(45000, 45000, 0) != restoreIcon || trayCommand(45000, 0x8001, 0x202) != openWindow || trayCommand(45000, 0x8001, 0x205) != openMenu {
 		t.Fatal("tray routing")
 	}

@@ -15,8 +15,7 @@ try {
     go run ./cmd/bundle
     go test -count=1 ./...
     go vet ./...
-    deno test --allow-read=ui ui/app_test.js
-    go build -trimpath -tags 'desktop,production' -ldflags '-H windowsgui' -o $Output ./cmd/voidfissures
+    go build -trimpath -buildvcs=false -ldflags '-H windowsgui' -o $Output ./cmd/voidfissures
     Get-Item -LiteralPath $Output | Select-Object FullName, Length
 } finally {
     $env:PATH, $env:GOPATH, $env:GOCACHE, $env:CGO_ENABLED = $saved

@@ -1,0 +1,139 @@
+package desktop
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"voidfissures/internal/fissure"
+	"voidfissures/internal/tracker"
+)
+
+func testScreen(t *testing.T) *screen {
+	t.Helper()
+	catalog, err := fissure.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newScreen(catalog)
+	s.update(tracker.View{Watch: fissure.Defaults()})
+	return s
+}
+
+func TestFilterCatalog(t *testing.T) {
+	s := testScreen(t)
+	if len(s.rows[0]) != 4 || len(s.rows[1]) != 7 {
+		t.Fatal("initial watch", s.rows)
+	}
+	for i, id := range []string{"Alchemy", "Disruption", "Void Cascade", "Defense"} {
+		if s.rows[0][i].id != id {
+			t.Fatal(s.rows[0])
+		}
+	}
+	for i, id := range []string{"SolNode408", "SolNode405", "SolNode409", "CrewBattleNode515", "CrewBattleNode521", "CrewBattleNode531", "CrewBattleNode542"} {
+		if s.rows[1][i].id != id {
+			t.Fatal(s.rows[1])
+		}
+	}
+	for term, id := range map[string]string{"FENTON’S": "CrewBattleNode531", "fenton's": "CrewBattleNode531", " zariman ": "SolNode232", "tuvul commons": "SolNode232"} {
+		s.search(term)
+		if !slices.ContainsFunc(s.rows[1], func(r filterRow) bool { return r.id == id }) {
+			t.Error(term, s.rows[1])
+		}
+	}
+	s.search("survival")
+	if len(s.rows[0]) != 1 || s.rows[0][0].modes != [3]bool{true, true, true} {
+		t.Fatal(s.rows[0])
+	}
+	s.search("no such planet")
+	if len(s.rows[0])+len(s.rows[1]) != 0 {
+		t.Fatal("unrelated matches")
+	}
+}
+
+func TestNativeEdits(t *testing.T) {
+	s := testScreen(t)
+	original := s.view.Watch
+	if _, ok := s.toggle(1, 0, 2); ok {
+		t.Fatal("ordinary node enabled for storms")
+	}
+	if _, ok := s.toggle(1, 6, 0); ok {
+		t.Fatal("Railjack enabled for normal")
+	}
+	if _, ok := s.toggle(0, 0, 2); ok {
+		t.Fatal("alchemy enabled for storms")
+	}
+	w, ok := s.toggle(0, 3, 1)
+	if !ok || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") || slices.Contains(w[fissure.Normal].Missions, "Defense") || slices.Contains(original[fissure.SteelPath].Missions, "Defense") {
+		t.Fatal(w, original)
+	}
+	s.update(tracker.View{Watch: w})
+	s.search("Tuvul")
+	w, ok = s.toggle(1, 0, 0)
+	if !ok || !slices.Contains(w[fissure.Normal].Nodes, "SolNode232") || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") {
+		t.Fatal(w)
+	}
+	s.update(tracker.View{Watch: w})
+	s.search("")
+	if len(s.rows[1]) != 8 {
+		t.Fatal("extra selection lost")
+	}
+	w, ok = s.toggle(1, 7, 0)
+	if !ok || slices.Contains(w[fissure.Normal].Nodes, "SolNode232") {
+		t.Fatal(w)
+	}
+}
+
+func TestActiveColumns(t *testing.T) {
+	now := time.Unix(100, 0)
+	s := testScreen(t)
+	s.update(tracker.View{Watch: fissure.Defaults(), Active: []fissure.Event{
+		{ID: "one", Mode: fissure.Normal, End: now.Add(time.Hour)},
+		{ID: "two", Mode: fissure.SteelPath, End: now.Add(time.Second)},
+		{ID: "three", Mode: fissure.VoidStorms, End: now.Add(500 * time.Millisecond)},
+		{ID: "expired", Mode: fissure.Normal, End: now},
+	}})
+	s.refresh(now)
+	if s.total() != 3 || s.active[0][0].ID != "one" || s.active[1][0].ID != "two" || s.active[2][0].ID != "three" {
+		t.Fatal(s.active)
+	}
+	s.refresh(now.Add(time.Second))
+	if s.total() != 1 {
+		t.Fatal(s.active)
+	}
+	if !s.ticking() {
+		t.Fatal("countdown stopped")
+	}
+	s.filters = true
+	if s.ticking() {
+		t.Fatal("countdown during filters")
+	}
+	s.filters = false
+	s.view.Paused = true
+	if s.ticking() {
+		t.Fatal("countdown while suspended")
+	}
+	for d, want := range map[time.Duration]string{time.Second / 2: "00:01", 599 * time.Second: "09:59", 3601 * time.Second: "1:00:01", 0: ""} {
+		if got := countdown(d); got != want {
+			t.Error(d, got)
+		}
+	}
+}
+func TestNativeWarnings(t *testing.T) {
+	for _, test := range []struct {
+		v    tracker.View
+		want string
+	}{
+		{tracker.View{Loading: true}, "Checking…"},
+		{tracker.View{Paused: true}, "Tracking paused"},
+		{tracker.View{FeedError: "offline"}, "Data unavailable"},
+		{tracker.View{}, "No active matches"},
+	} {
+		if emptyLabel(test.v) != test.want {
+			t.Error(test.v)
+		}
+	}
+	if len(warnings(tracker.View{FeedError: "network", SettingsError: "file", NotificationError: "Windows"})) != 3 || len(warnings(tracker.View{})) != 0 {
+		t.Fatal("missing or spurious warnings")
+	}
+}

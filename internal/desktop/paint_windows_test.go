@@ -1,0 +1,102 @@
+package desktop
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"voidfissures/internal/fissure"
+)
+
+func TestRepaintReleasesGDIObjects(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := testScreen(t)
+	s.filters = true
+	s.expanded[1] = true
+	s.rebuild()
+	frame := s.layout(1148, 553)
+	count := user32.NewProc("GetGuiResources")
+	draw := func() uintptr {
+		c, err := newCanvas(1148, 553, 96)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.draw(s, frame, time.Now(), action{}, action{})
+		c.close()
+		n, _, _ := count.Call(uintptr(windows.CurrentProcess()), 0)
+		return n
+	}
+	before := draw()
+	for range 24 {
+		s.scroll(frame, 1, 1)
+		draw()
+	}
+	if after := draw(); after > before+2 {
+		t.Fatalf("GDI objects grew from %d to %d during scrolling", before, after)
+	}
+}
+
+func TestNativePaint(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := testScreen(t)
+	now := time.Unix(100, 0)
+	for i, mode := range modes {
+		s.active[i] = []fissure.Event{{Mode: mode, Node: []string{"Belenus", "Tuvul Commons", "Lu-Yan"}[i], Region: []string{"Void", "Zariman", "Veil"}[i], Tier: []string{"Neo", "Omnia", "Axi"}[i], Mission: []string{"Defense", "Void Cascade", "Survival"}[i], End: now.Add([]time.Duration{2042 * time.Second, 516 * time.Second, 3031 * time.Second}[i])}}
+	}
+	for _, dpi := range []int{96, 120, 144} {
+		for _, filters := range []bool{false, true} {
+			s.filters = filters
+			l := s.layout(1148, 553)
+			c, err := newCanvas(px(1148, dpi), px(553, dpi), dpi)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.draw(s, l, now, action{}, action{})
+			gdi.NewProc("GdiFlush").Call()
+			pixels := unsafe.Slice((*uint32)(c.bits), c.width*c.height)
+			colors := map[uint32]int{}
+			for _, v := range pixels {
+				colors[v&0xffffff]++
+			}
+			if colors[0x1a222f] < 1000 || colors[0x232f3f] < 1000 || colors[0xeef2f8] < 10 {
+				t.Error("empty native frame", dpi, filters, colors[0xeef2f8])
+			}
+			if filters && (colors[0x92caff] < 100 || colors[0xffcb87] < 100 || colors[0xc6a9ff] < 100) {
+				t.Error("missing selection fills", dpi)
+			}
+			if !filters && colors[0x452e2c] < 100 {
+				t.Error("missing urgent countdown")
+			}
+			if dir := os.Getenv("VOIDFISSURES_PREVIEW"); dir != "" && dpi == 120 {
+				name := "active.png"
+				if filters {
+					name = "filters.png"
+				}
+				img := image.NewRGBA(image.Rect(0, 0, c.width, c.height))
+				for j, v := range pixels {
+					off := 4 * j
+					img.Pix[off], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = byte(v>>16), byte(v>>8), byte(v), 255
+				}
+				f, err := os.Create(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = png.Encode(f, img)
+				f.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.close()
+		}
+	}
+}

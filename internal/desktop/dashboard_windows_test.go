@@ -1,0 +1,108 @@
+package desktop
+
+import (
+	"context"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"testing"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"voidfissures/internal/feed"
+	"voidfissures/internal/fissure"
+	"voidfissures/internal/settings"
+	"voidfissures/internal/tracker"
+)
+
+func TestHiddenWindow(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	w := &dashboard{screen: testScreen(t)}
+	if err := w.create(); err != nil {
+		t.Fatal(err)
+	}
+	defer w.destroy()
+	visible, _, _ := user32.NewProc("IsWindowVisible").Call(w.hwnd)
+	if visible != 0 || w.clock || w.edit == 0 || w.width == 0 {
+		t.Fatal("hidden startup created visible UI or clock", w.hwnd, w.edit, w.width)
+	}
+	w.filters = true
+	user32.NewProc("SetWindowTextW").Call(w.edit, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr("Fenton’s"))))
+	if len(w.rows[1]) != 1 || w.rows[1][0].id != "CrewBattleNode531" {
+		t.Fatal("native edit missing", w.query)
+	}
+	sendMessage.Call(w.hwnd, wmClose, 0, 0)
+	alive, _, _ := user32.NewProc("IsWindow").Call(w.hwnd)
+	if alive == 0 || w.shown {
+		t.Fatal("close must hide to tray")
+	}
+}
+
+func TestDashboardInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "watch.json")
+	c := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+		return feed.Snapshot{At: time.Now()}, 0, nil
+	}})
+	go c.Run(t.Context())
+	s := testScreen(t)
+	s.activate(action{kind: filterTab}, c)
+	s.activate(action{kind: expandList, panel: 1}, c)
+	if !s.filters || len(s.rows[1]) < 200 {
+		t.Fatal("failed to expand nodes")
+	}
+	s.activate(action{cell, 0, 3, 1}, c)
+	s.search("Tuvul")
+	s.activate(action{cell, 1, 0, 0}, c)
+	s.search("")
+	w, err := settings.Load(path)
+	if err != nil || !slices.Contains(w[fissure.Normal].Nodes, "SolNode232") || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") || slices.Contains(w[fissure.Normal].Missions, "Defense") {
+		t.Fatal(w, err)
+	}
+	s.activate(action{kind: activeTab}, c)
+	if s.filters || s.total() != 0 {
+		t.Fatal("Active not restored")
+	}
+}
+func TestFocusAndScroll(t *testing.T) {
+	s := testScreen(t)
+	s.filters = true
+	s.expanded[1] = true
+	s.rebuild()
+	l := s.layout(1148, 550)
+	a := s.moveFocus(l, action{kind: filterTab}, 1)
+	if a.kind != searchBox {
+		t.Fatal(a)
+	}
+	a = s.moveFocus(l, action{kind: activeTab}, -1)
+	if a.kind != cell || a.panel != 1 || a.row != len(s.rows[1])-1 || s.offset[1] == 0 {
+		t.Fatal("focused cell scrolled out of view", a)
+	}
+	a = s.moveFocus(l, a, 1)
+	if a.kind != activeTab {
+		t.Fatal(a)
+	}
+}
+func TestCountdownLifecycle(t *testing.T) {
+	s := testScreen(t)
+	s.active[0] = []fissure.Event{{End: time.Now().Add(time.Hour)}}
+	w := &dashboard{screen: s}
+	if w.needsClock() {
+		t.Fatal("hidden clock")
+	}
+	w.shown = true
+	if !w.needsClock() {
+		t.Fatal("visible clock missing")
+	}
+	w.minimized = true
+	if w.needsClock() {
+		t.Fatal("minimized clock running")
+	}
+	w.minimized = false
+	s.filters = true
+	if w.needsClock() {
+		t.Fatal("filters clock running")
+	}
+}

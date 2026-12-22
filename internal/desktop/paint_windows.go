@@ -1,0 +1,218 @@
+package desktop
+
+import (
+	"strconv"
+	"time"
+
+	"voidfissures/internal/fissure"
+)
+
+const (
+	foreground = 0xeef2f8
+	muted      = 0xa1aec2
+	panelColor = 0x1a222f
+	border     = 0x313c4b
+	focusColor = 0x85b8f5
+)
+
+var accents = [3]uint32{0x92caff, 0xffcb87, 0xc6a9ff}
+var tierColors = map[string]uint32{"Lith": 0xe7a987, "Meso": 0xbdd1e2, "Neo": 0xf3cf83, "Axi": 0xc2affa, "Omnia": 0x7fe6d7, "Requiem": 0xfc999e}
+
+func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
+	bounds := box{0, 0, l.width + 1, l.height + 1}
+	c.fill(bounds, 0x101622, 0)
+	c.fill(bounds.band(0, 70), 0x1b2431, 0)
+	c.fill(bounds.band(69, 1), border, 0)
+	c.text(box{20, 0, 350, 69}, "Void Fissures", title, foreground, left)
+	nav := box{l.tabs[0].left - 4, 15, l.tabs[1].right + 4, 55}
+	c.fill(nav, border, 8)
+	c.fill(nav.inset(1), 0x101721, 7)
+	for i, b := range l.tabs {
+		a := action{kind: activeTab + i}
+		if focus == a {
+			c.fill(b.inset(-2), focusColor, 6)
+		}
+		color := uint32(0x101721)
+		ink := uint32(0xadbbcc)
+		if hover == a {
+			color = 0x243042
+		}
+		if s.filters == (i == 1) {
+			color = 0x354359
+			ink = foreground
+		}
+		c.fill(b, color, 5)
+		if i == 1 {
+			c.text(b, "Filters", medium, ink, center)
+			continue
+		}
+		count := strconv.Itoa(s.total())
+		if s.view.Loading {
+			count = ""
+		}
+		w := c.widthOf("Active", medium)
+		x := b.midX() - (w+c.widthOf(count, medium)+6)/2
+		c.text(b.span(x, w+2), "Active", medium, ink, left)
+		c.text(b.span(x+w+6, b.right-x-w-6), count, medium, 0xffda8b, left)
+	}
+	for i, line := range l.warnings {
+		c.text(box{18, 79 + 22*i, l.width - 18, 101 + 22*i}, line, regular, 0xffb298, left)
+	}
+	if s.filters {
+		line := l.search.span(17, l.search.left-30)
+		first := "Match any checked "
+		strong := "mission type or node."
+		c.text(line, first, regular, 0xbac6d6, left)
+		line.left += c.widthOf(first, regular)
+		c.text(line, strong, medium, foreground, left)
+		line.left += c.widthOf(strong, medium) + 5
+		c.text(line, "Changes apply immediately.", regular, 0xbac6d6, left)
+		stroke := uint32(0x39475a)
+		if focus.kind == searchBox {
+			stroke = focusColor
+		}
+		c.fill(l.search, stroke, 6)
+		c.fill(l.search.inset(1), 0x0d141e, 5)
+	}
+	for i, p := range l.panels {
+		c.fill(p.box, border, 9)
+		inside := p.inset(1)
+		c.fill(inside, panelColor, 8)
+		c.fill(inside.band(inside.top, 47), 0x232f3f, 8)
+		c.fill(inside.band(p.top+18, 30), 0x232f3f, 0)
+		c.fill(inside.band(p.top+47, 1), 0x374353, 0)
+		name := modeNames[i]
+		if s.filters {
+			name = [2]string{"Mission types", "Nodes"}[i]
+			if s.query == "" {
+				a := action{kind: expandList, panel: i}
+				label := "Show more"
+				if s.expanded[i] {
+					label = "Show fewer"
+				}
+				b := p.more().inset(5)
+				if a == focus {
+					c.fill(b, focusColor, 5)
+					c.fill(b.inset(1), 0x232f3f, 4)
+				}
+				if a == hover {
+					c.fill(b.inset(1), 0x354359, 5)
+				}
+				c.text(b.inset(2), label, small, 0xa6cfff, right)
+			}
+			header := inside.band(p.top+48, 33)
+			c.fill(header, 0x171e29, 0)
+			c.text(header.span(p.left+16, p.cell(0).left-p.left-18), [2]string{"Mission type", "Node"}[i], small, muted, left)
+			for col, m := range modeNames {
+				c.text(p.cell(col).band(header.top, 33), m, small, accents[col], center)
+			}
+			c.fill(header.band(p.body-1, 1), border, 0)
+		}
+		c.text(inside.band(p.top, 48).span(p.left+16, p.width()-32), name, heading, foreground, left)
+		if p.count == 0 {
+			label := emptyLabel(s.view)
+			if s.filters {
+				label = "No results"
+			}
+			c.text(inside.band(p.body, 75), label, regular, muted, center)
+		}
+		for j := 0; j < min(p.capacity, p.count); j++ {
+			r := inside.band(p.body+j*p.rowHeight, p.rowHeight)
+			if j > 0 {
+				c.fill(r.band(r.top, 1), border, 0)
+			}
+			index := s.offset[i] + j
+			if s.filters {
+				c.rule(s, p, r, i, index, hover, focus)
+			} else {
+				c.mission(r, s.active[i][index], now)
+			}
+		}
+		if p.limit() > 0 {
+			c.fill(p.thumb(s.offset[i]).inset(2), 0x55647a, 3)
+		}
+	}
+}
+
+func (c *canvas) label(r box, name, region string, f face) {
+	w := c.widthOf(name, f)
+	if region != "" && w+6+c.widthOf(region, small) > r.width() && r.height() >= 36 {
+		c.text(r.band(r.midY()-18, 18), name, f, foreground, left)
+		c.text(r.band(r.midY(), 17), region, small, muted, left)
+		return
+	}
+	c.text(r, name, f, foreground, left)
+	r.left += w + 5
+	c.text(r, region, small, muted, left)
+}
+
+func (c *canvas) rule(s *screen, p panel, r box, kind, index int, hover, focus action) {
+	row := s.rows[kind][index]
+	if hover.kind == cell && hover.panel == kind && hover.row == index {
+		c.fill(r.inset(1), 0x202b3b, 4)
+	}
+	label := r.span(r.left+15, p.cell(0).left-r.left-19)
+	c.label(label, row.name, row.region, regular)
+	for col, enabled := range row.modes {
+		target := action{cell, kind, index, col}
+		x, y := p.cell(col).midX(), r.midY()
+		b := box{x - 8, y - 8, x + 9, y + 9}
+		if !enabled {
+			c.text(b, "—", regular, 0x697991, center)
+			continue
+		}
+		if focus == target {
+			c.fill(b.inset(-4), focusColor, 6)
+			c.fill(b.inset(-2), panelColor, 5)
+		}
+		if s.checked(kind, row, col) {
+			c.fill(b, accents[col], 4)
+			c.check(x, y)
+		} else {
+			edge := uint32(0x637186)
+			if hover == target {
+				edge = accents[col]
+			}
+			c.fill(b, edge, 4)
+			c.fill(b.inset(1), 0x101722, 3)
+		}
+	}
+}
+
+func (c *canvas) mission(r box, e fissure.Event, now time.Time) {
+	d := e.End.Sub(now)
+	value := countdown(d)
+	width := c.widthOf(value, mono) + 16
+	clock := r.span(r.right-width-15, width).band(r.midY()-13, 26)
+	bg, ink := uint32(0x283344), uint32(0xe5edf8)
+	if d < 10*time.Minute {
+		bg, ink = 0x452e2c, 0xffb298
+	}
+	c.fill(clock, bg, 5)
+	c.text(clock, value, mono, ink, center)
+	name := r.span(r.left+15, clock.left-r.left-21)
+	region := ""
+	if e.Region != "" {
+		region = "(" + e.Region + ")"
+	}
+	if region != "" && c.widthOf(e.Node, bold)+c.widthOf(region, small)+6 > name.width() {
+		c.label(name.band(r.top+6, 37), e.Node, region, bold)
+	} else {
+		c.label(name.band(r.top+12, 22), e.Node, region, bold)
+	}
+	line := name.band(r.top+39, 22)
+	if name.width() < 200 {
+		line.top += 4
+		line.bottom += 4
+		line.right = r.right - 15
+	}
+	color, ok := tierColors[e.Tier]
+	if !ok {
+		color = muted
+	}
+	c.text(line, e.Tier, medium, color, left)
+	line.left += c.widthOf(e.Tier, medium) + 6
+	c.text(line, "·", medium, muted, left)
+	line.left += 10
+	c.text(line, e.Mission, regular, 0xc3cedc, left)
+}

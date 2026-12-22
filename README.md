@@ -1,11 +1,12 @@
 # Void Fissures
 
-Launch `dist\VoidFissures.exe` on Windows x64 with the Microsoft Edge WebView2 Runtime installed. The executable contains the interface and the English mission catalog. It works without a Warframe account, browser tab or administrator privileges.
+Launch `dist\VoidFissures.exe` on Windows 10 or 11 x64. The Go executable includes the native Win32 interface and English mission catalog. It works without WebView2, a Warframe account or administrator privileges.
 
 ## Using the tracker
 
 - **Active** shows current matches by category. The number beside Active is the total. Closing the window keeps the tracker running. Click the tray icon or run the executable again to reopen Active.
 - **Filters** searches the full catalog by mission type, node or region. Use **Show more** to browse. A checked type **or** a checked node qualifies in its column. Selecting only Tuvul Commons limits that rule to that node. Checking Void Cascade also includes Fornax. Enabling Defense keeps Mobile Defense separate.
+- **Ctrl+F** focuses search. **Ctrl+Tab** switches screens. Use Tab or Shift+Tab to move between controls and Space to toggle a checkbox. Scroll over a column or drag its scrollbar to browse more rows.
 - Alchemy, Disruption, Void Cascade, Belenus, Ani and Mot start enabled on both Normal and Steel Path. Void Storms starts with Luckless Expanse, Enkidu Ice Drifts, Fenton's Field and Lu-Yan. Defense starts off. Some catalog entries may never appear as fissures.
 - The first successful scan is silent. New matching event IDs produce one Windows notification each, including events that match two rules. Editing filters never replays alerts. Windows notification preferences and Do Not Disturb apply.
 - Right-click the tray icon for **Open**, **Start with Windows** or **Quit**. Optional startup registers the executable with `--startup` under the current user's Run key. It opens in the tray at sign-in. Disable it before moving the file or removing the app.
@@ -14,19 +15,19 @@ Launch `dist\VoidFissures.exe` on Windows x64 with the Microsoft Edge WebView2 R
 
 The app requests the [PC worldstate](https://api.warframe.com/cdn/worldState.php) about once a minute while awake. It honors longer cache or retry delays. When a check fails it keeps the last good rows until they expire. On reconnect, new matches that are still active can alert.
 
-The tracker uses ordinary in-process timers and immediate local notifications. It creates no wake task, wake timer or sleep prevention request. Suspend cancels tracking. Automatic resume alone leaves tracking paused. Interactive resume, unlock or opening the app after sleep starts a fresh silent scan. See the [first-draft measurements](docs/first-draft-resources.md) for what was checked on hardware.
+The tracker uses ordinary in-process timers and immediate local notifications. It creates no wake task, wake timer or sleep prevention request. Suspend cancels tracking. Automatic resume alone leaves tracking paused. Interactive resume, unlock or opening the app after sleep starts a fresh silent scan. See the [native resource check](docs/native-resources.md) for measurements and verification limits.
 
-Each edit saves `%APPDATA%\VoidFissures\watchlist.json`. The versioned JSON stores separate node IDs and mission types per category. Clearing all selections is valid. A read error leaves that file intact and starts with no watches. While an error is shown, edits may only exist in memory. Quit before repairing the file or renaming it to a backup, then relaunch. A missing file restores the defaults. WebView2 stores its profile separately under `%LOCALAPPDATA%\VoidFissures\WebView2`.
+Each edit saves `%APPDATA%\VoidFissures\watchlist.json`. The versioned JSON stores separate node IDs and mission types per category. Clearing all selections is valid. A read error leaves that file intact and starts with no watches. While an error is shown, edits may only exist in memory. Quit before repairing the file or renaming it to a backup, then relaunch. A missing file restores the defaults. The native version uses the same watchlist as the original release and leaves its old WebView2 profile untouched.
 
 ## Build and verification
 
-Use PowerShell 7.4 or newer, Go 1.27.5 and Deno 2. Run from the project directory. Quit a running copy before replacing it. The build also recognizes Go under `.tools\go1.27.5\go\bin`.
+Use PowerShell 7.4 or newer and Go 1.27.5. Run from the project directory. Quit a running copy before replacing it. The build also recognizes Go under `.tools\go1.27.5\go\bin`.
 
 ```powershell
 .\build.ps1
 ```
 
-This regenerates `internal/assets/bundle_gen.go` from `data` and `ui`, runs the Go tests, Go vet and Deno tests, then builds the Windows GUI executable. Pass `-Output dist\review\VoidFissures.exe` for a separate build. A fresh checkout needs module downloads. With Go on PATH, these optional checks use the live feed or sample the running app.
+This regenerates `internal/assets/bundle_gen.go` from `data`, runs Go tests and vet, then builds the Windows GUI executable. Tests exercise a hidden native window and render both screens offscreen at 100%, 125% and 150% scaling. Pass `-Output dist\review\VoidFissures.exe` for a separate build. A fresh checkout needs module downloads. With Go on PATH, these optional checks use the live feed or sample the running app.
 
 ```powershell
 $env:VOIDFISSURES_LIVE = '1'
