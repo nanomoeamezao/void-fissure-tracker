@@ -111,17 +111,29 @@ func (s *screen) search(q string) {
 	s.offset = [3]int{}
 	s.rebuild()
 }
-func (s *screen) toggle(kind, index, col int) (fissure.Watch, bool) {
-	if kind < 0 || kind >= len(s.rows) || index < 0 || index >= len(s.rows[kind]) || col < 0 || col >= len(modes) {
+func (s *screen) toggle(a action) (fissure.Watch, bool) {
+	if a.col < 0 || a.col >= len(modes) {
+		return nil, false
+	}
+	mode := modes[a.col]
+	w := s.view.Watch.Clone()
+	sel := w[mode]
+	if a.kind == requiemToggle {
+		if mode == fissure.VoidStorms {
+			return nil, false
+		}
+		sel.Requiem = !sel.Requiem
+		w[mode] = sel
+		return w, true
+	}
+	kind, index := a.panel, a.row
+	if a.kind != cell || kind < 0 || kind >= len(s.rows) || index < 0 || index >= len(s.rows[kind]) {
 		return nil, false
 	}
 	row := s.rows[kind][index]
-	if !row.modes[col] {
+	if !row.modes[a.col] {
 		return nil, false
 	}
-	w := s.view.Watch.Clone()
-	mode := modes[col]
-	sel := w[mode]
 	ids := keys(sel, kind)
 	if slices.Contains(ids, row.id) {
 		ids = slices.DeleteFunc(ids, func(id string) bool { return id == row.id })

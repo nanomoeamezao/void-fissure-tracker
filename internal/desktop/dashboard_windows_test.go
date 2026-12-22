@@ -66,6 +66,44 @@ func TestDashboardInput(t *testing.T) {
 		t.Fatal("Active not restored")
 	}
 }
+func TestRequiemEdits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "watch.json")
+	c := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+		return feed.Snapshot{At: time.Now()}, 0, nil
+	}})
+	go c.Run(t.Context())
+	s := testScreen(t)
+	s.activate(action{kind: filterTab}, c)
+	l := s.layout(1148, 553)
+	normal := l.hit(s, l.requiem[0].midX(), l.requiem[0].midY())
+	steel := s.moveFocus(l, normal, 1)
+	check := func(n, sp bool) {
+		t.Helper()
+		w, err := settings.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, got := range []fissure.Watch{s.view.Watch, w} {
+			if got[fissure.Normal].Requiem != n || got[fissure.SteelPath].Requiem != sp || got[fissure.VoidStorms].Requiem {
+				t.Fatal("unexpected Requiem settings", got)
+			}
+		}
+	}
+	s.activate(normal, c)
+	check(true, false)
+	s.activate(steel, c)
+	check(true, true)
+	s.activate(action{cell, 0, 3, 1}, c)
+	check(true, true)
+	s.activate(normal, c)
+	check(false, true)
+	s.activate(steel, c)
+	check(false, false)
+	if !slices.Contains(s.view.Watch[fissure.SteelPath].Missions, "Defense") {
+		t.Fatal("tier change lost mission filter")
+	}
+}
+
 func TestFocusAndScroll(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true

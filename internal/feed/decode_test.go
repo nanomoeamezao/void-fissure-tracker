@@ -33,6 +33,20 @@ func TestDecode(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+func TestDecodeRequiem(t *testing.T) {
+	b, c := fixture(t)
+	s, err := Decode(bytes.ReplaceAll(b, []byte("VoidT6"), []byte("VoidT5")), c)
+	if err != nil || len(s.Events) != 3 {
+		t.Fatal(s, err)
+	}
+	w := fissure.Defaults()
+	for _, e := range s.Events[:2] {
+		if e.Tier != "Requiem" || w.Matches(e) {
+			t.Error("expected excluded Requiem fissure", e)
+		}
+	}
+}
+
 func TestUnknown(t *testing.T) {
 	b, c := fixture(t)
 	s, err := Decode(b, c)

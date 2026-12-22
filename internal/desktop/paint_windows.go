@@ -59,14 +59,22 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 		c.text(box{18, 79 + 22*i, l.width - 18, 101 + 22*i}, line, regular, 0xffb298, left)
 	}
 	if s.filters {
-		line := l.search.span(17, l.search.left-30)
-		first := "Match any checked "
-		strong := "mission type or node."
-		c.text(line, first, regular, 0xbac6d6, left)
-		line.left += c.widthOf(first, regular)
-		c.text(line, strong, medium, foreground, left)
-		line.left += c.widthOf(strong, medium) + 5
-		c.text(line, "Changes apply immediately.", regular, 0xbac6d6, left)
+		c.text(l.search.span(17, l.requiem[0].left-17), "Include Requiem", medium, foreground, left)
+		for col, r := range l.requiem {
+			target := action{kind: requiemToggle, col: col}
+			if target == hover {
+				c.fill(r, 0x202b3b, 5)
+			}
+			c.checkbox(r.left+15, r.midY(), target, hover, focus, s.view.Watch[modes[col]].Requiem)
+			c.text(r.span(r.left+32, r.width()-32), modeNames[col], medium, accents[col], left)
+		}
+		divider := l.requiem[1].right + 12
+		line := l.search.span(divider+20, l.search.left-divider-36)
+		hint := "Match any checked mission type or node."
+		if c.widthOf(hint, regular) <= line.width() {
+			c.fill(box{divider, line.midY() - 10, divider + 1, line.midY() + 10}, border, 0)
+			c.text(line, hint, regular, 0xbac6d6, left)
+		}
 		stroke := uint32(0x39475a)
 		if focus.kind == searchBox {
 			stroke = focusColor
@@ -154,28 +162,30 @@ func (c *canvas) rule(s *screen, p panel, r box, kind, index int, hover, focus a
 	label := r.span(r.left+15, p.cell(0).left-r.left-19)
 	c.label(label, row.name, row.region, regular)
 	for col, enabled := range row.modes {
-		target := action{cell, kind, index, col}
-		x, y := p.cell(col).midX(), r.midY()
-		b := box{x - 8, y - 8, x + 9, y + 9}
 		if !enabled {
-			c.text(b, "—", regular, 0x697991, center)
+			c.text(p.cell(col).band(r.top, r.height()), "—", regular, 0x697991, center)
 			continue
 		}
-		if focus == target {
-			c.fill(b.inset(-4), focusColor, 6)
-			c.fill(b.inset(-2), panelColor, 5)
+		c.checkbox(p.cell(col).midX(), r.midY(), action{cell, kind, index, col}, hover, focus, s.checked(kind, row, col))
+	}
+}
+
+func (c *canvas) checkbox(x, y int, target, hover, focus action, checked bool) {
+	b := box{x - 8, y - 8, x + 9, y + 9}
+	if focus == target {
+		c.fill(b.inset(-4), focusColor, 6)
+		c.fill(b.inset(-2), panelColor, 5)
+	}
+	if checked {
+		c.fill(b, accents[target.col], 4)
+		c.check(x, y)
+	} else {
+		edge := uint32(0x637186)
+		if hover == target {
+			edge = accents[target.col]
 		}
-		if s.checked(kind, row, col) {
-			c.fill(b, accents[col], 4)
-			c.check(x, y)
-		} else {
-			edge := uint32(0x637186)
-			if hover == target {
-				edge = accents[col]
-			}
-			c.fill(b, edge, 4)
-			c.fill(b.inset(1), 0x101722, 3)
-		}
+		c.fill(b, edge, 4)
+		c.fill(b.inset(1), 0x101722, 3)
 	}
 }
 

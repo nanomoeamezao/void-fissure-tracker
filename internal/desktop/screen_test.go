@@ -54,22 +54,25 @@ func TestFilterCatalog(t *testing.T) {
 func TestNativeEdits(t *testing.T) {
 	s := testScreen(t)
 	original := s.view.Watch
-	if _, ok := s.toggle(1, 0, 2); ok {
+	if _, ok := s.toggle(action{kind: requiemToggle, col: 2}); ok {
+		t.Fatal("Requiem enabled for storms")
+	}
+	if _, ok := s.toggle(action{cell, 1, 0, 2}); ok {
 		t.Fatal("ordinary node enabled for storms")
 	}
-	if _, ok := s.toggle(1, 6, 0); ok {
+	if _, ok := s.toggle(action{cell, 1, 6, 0}); ok {
 		t.Fatal("Railjack enabled for normal")
 	}
-	if _, ok := s.toggle(0, 0, 2); ok {
+	if _, ok := s.toggle(action{cell, 0, 0, 2}); ok {
 		t.Fatal("alchemy enabled for storms")
 	}
-	w, ok := s.toggle(0, 3, 1)
+	w, ok := s.toggle(action{cell, 0, 3, 1})
 	if !ok || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") || slices.Contains(w[fissure.Normal].Missions, "Defense") || slices.Contains(original[fissure.SteelPath].Missions, "Defense") {
 		t.Fatal(w, original)
 	}
 	s.update(tracker.View{Watch: w})
 	s.search("Tuvul")
-	w, ok = s.toggle(1, 0, 0)
+	w, ok = s.toggle(action{cell, 1, 0, 0})
 	if !ok || !slices.Contains(w[fissure.Normal].Nodes, "SolNode232") || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") {
 		t.Fatal(w)
 	}
@@ -78,7 +81,7 @@ func TestNativeEdits(t *testing.T) {
 	if len(s.rows[1]) != 8 {
 		t.Fatal("extra selection lost")
 	}
-	w, ok = s.toggle(1, 7, 0)
+	w, ok = s.toggle(action{cell, 1, 7, 0})
 	if !ok || slices.Contains(w[fissure.Normal].Nodes, "SolNode232") {
 		t.Fatal(w)
 	}

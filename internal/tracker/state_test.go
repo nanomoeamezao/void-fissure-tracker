@@ -54,6 +54,34 @@ func TestEdit(t *testing.T) {
 	ids(t, s.Active(at(25)))
 	ids(t, apply(t, s, 30, a))
 }
+func TestRequiemFilterEdits(t *testing.T) {
+	w := fissure.Defaults()
+	s := NewState(w)
+	apply(t, s, 10)
+	regular, normal, steel := mission("regular", 15), mission("normal", 15), mission("steel", 15)
+	regular.Tier = "Neo"
+	normal.Tier, steel.Tier, steel.Mode = "Requiem", "Requiem", fissure.SteelPath
+	ids(t, apply(t, s, 20, regular, normal, steel), "regular")
+	ids(t, s.Active(at(20)), "regular")
+
+	next := w.Clone()
+	next[fissure.SteelPath] = fissure.Selection{Missions: []string{"Defense"}, Requiem: true}
+	s.SetWatch(next)
+	ids(t, s.Active(at(21)), "regular", "steel")
+	ids(t, s.Tick(at(21)))
+	newSteel, newNormal, unwatched := steel, normal, steel
+	newSteel.ID, newSteel.Start = "newSteel", at(25)
+	newNormal.ID, newNormal.Start = "newNormal", at(25)
+	unwatched.ID, unwatched.Start, unwatched.Mission = "other", at(25), "Capture"
+	ids(t, apply(t, s, 30, regular, normal, steel, newNormal, newSteel, unwatched), "newSteel")
+
+	next = w.Clone()
+	next[fissure.Normal] = fissure.Selection{Nodes: []string{normal.NodeID}, Requiem: true}
+	s.SetWatch(next)
+	ids(t, s.Active(at(31)), "regular", "newNormal", "normal")
+	ids(t, s.Tick(at(31)))
+}
+
 func TestBoundary(t *testing.T) {
 	s := NewState(fissure.Defaults())
 	a := mission("a", 20)

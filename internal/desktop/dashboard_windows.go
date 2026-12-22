@@ -48,8 +48,8 @@ func (s *screen) activate(a action, c *tracker.Controller) {
 		s.expanded[a.panel] = !s.expanded[a.panel]
 		s.offset[a.panel] = 0
 		s.rebuild()
-	case cell:
-		w, ok := s.toggle(a.panel, a.row, a.col)
+	case cell, requiemToggle:
+		w, ok := s.toggle(a)
 		if !ok {
 			return
 		}

@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -29,6 +30,35 @@ func TestPanelLayout(t *testing.T) {
 		}
 	}
 }
+func TestRequiemControls(t *testing.T) {
+	s := testScreen(t)
+	isRequiem := func(a action) bool { return a.kind == requiemToggle }
+	if slices.ContainsFunc(s.layout(1148, 553).order(s), isRequiem) {
+		t.Fatal("tier controls on Active")
+	}
+	s.filters = true
+	s.expanded[0] = true
+	for _, query := range []string{"", "tuvul", "no matches"} {
+		s.search(query)
+		for _, size := range [][2]int{{834, 360}, {1148, 553}, {1400, 800}} {
+			l := s.layout(size[0], size[1])
+			if l.requiem[0].right > l.requiem[1].left || l.requiem[1].right > l.search.left {
+				t.Fatal("overlapping controls", l)
+			}
+			order := l.order(s)
+			for col, r := range l.requiem {
+				want := action{kind: requiemToggle, col: col}
+				if l.hit(s, r.left+14, r.midY()) != want || l.hit(s, r.midX(), r.midY()) != want || !slices.Contains(order, want) {
+					t.Fatal("unreachable Requiem switch", col, size, query)
+				}
+			}
+			if slices.Contains(order, action{kind: requiemToggle, col: 2}) {
+				t.Fatal("Requiem control for storms")
+			}
+		}
+	}
+}
+
 func TestVirtualRows(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true

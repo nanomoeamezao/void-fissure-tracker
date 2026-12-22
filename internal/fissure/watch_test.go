@@ -51,6 +51,25 @@ func TestWatch(t *testing.T) {
 		}
 	}
 }
+func TestRequiemDefaults(t *testing.T) {
+	w := Defaults()
+	for _, mode := range []Mode{Normal, SteelPath} {
+		for _, tier := range Tiers {
+			for _, e := range []Event{
+				{Mode: mode, Tier: tier, Mission: "Disruption", Region: "Kuva Fortress"},
+				{Mode: mode, Tier: tier, NodeID: "SolNode408"},
+			} {
+				if w.Matches(e) != (tier != "Requiem") {
+					t.Errorf("unexpected match for %+v", e)
+				}
+			}
+		}
+	}
+	if !w.Matches(Event{Mode: VoidStorms, Tier: "Requiem", NodeID: "CrewBattleNode531"}) {
+		t.Fatal("tier filter affected Void Storms")
+	}
+}
+
 func TestOrder(t *testing.T) {
 	var xs []Event
 	for i, tier := range []string{"Unknown", "Omnia", "Neo", "Meso", "Lith", "Axi", "Requiem", "Axi"} {

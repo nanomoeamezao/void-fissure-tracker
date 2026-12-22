@@ -32,6 +32,7 @@ func (p panel) thumb(offset int) box {
 type layout struct {
 	width, height int
 	tabs          [2]box
+	requiem       [2]box
 	search        box
 	panels        []panel
 	warnings      []string
@@ -48,6 +49,7 @@ func (s *screen) layout(width, height int) layout {
 	if s.filters {
 		columns, header, row = 2, 81, 40
 		l.search = box{width - 317, top + 1, width - 17, top + 36}
+		l.requiem = [2]box{l.search.span(132, 92), l.search.span(228, 108)}
 		top += 52
 	}
 	for i := range columns {
@@ -79,6 +81,7 @@ const (
 	activeTab
 	filterTab
 	searchBox
+	requiemToggle
 	expandList
 	cell
 	scrollBar
@@ -92,8 +95,15 @@ func (l layout) hit(s *screen, x, y int) action {
 			return action{kind: activeTab + i}
 		}
 	}
-	if s.filters && l.search.contains(x, y) {
-		return action{kind: searchBox}
+	if s.filters {
+		if l.search.contains(x, y) {
+			return action{kind: searchBox}
+		}
+		for col, r := range l.requiem {
+			if r.contains(x, y) {
+				return action{kind: requiemToggle, col: col}
+			}
+		}
 	}
 	for i, p := range l.panels {
 		if !p.contains(x, y) {
@@ -124,6 +134,9 @@ func (l layout) order(s *screen) []action {
 	a := []action{{kind: activeTab}, {kind: filterTab}}
 	if s.filters {
 		a = append(a, action{kind: searchBox})
+		for col := range l.requiem {
+			a = append(a, action{kind: requiemToggle, col: col})
+		}
 		for i, p := range l.panels {
 			if s.query == "" {
 				a = append(a, action{kind: expandList, panel: i})

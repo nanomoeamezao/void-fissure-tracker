@@ -48,6 +48,7 @@ func TestNativePaint(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	s := testScreen(t)
+	s.view.Watch, _ = s.toggle(action{kind: requiemToggle, col: 0})
 	now := time.Unix(100, 0)
 	for i, mode := range modes {
 		s.active[i] = []fissure.Event{{Mode: mode, Node: []string{"Belenus", "Tuvul Commons", "Lu-Yan"}[i], Region: []string{"Void", "Zariman", "Veil"}[i], Tier: []string{"Neo", "Omnia", "Axi"}[i], Mission: []string{"Defense", "Void Cascade", "Survival"}[i], End: now.Add([]time.Duration{2042 * time.Second, 516 * time.Second, 3031 * time.Second}[i])}}
@@ -72,6 +73,21 @@ func TestNativePaint(t *testing.T) {
 			}
 			if filters && (colors[0x92caff] < 100 || colors[0xffcb87] < 100 || colors[0xc6a9ff] < 100) {
 				t.Error("missing selection fills", dpi)
+			}
+			if filters {
+				for col, r := range l.requiem {
+					filled := 0
+					for y := px(r.top, dpi); y < px(r.bottom, dpi); y++ {
+						for x := px(r.left, dpi); x < px(r.left+30, dpi); x++ {
+							if pixels[y*c.width+x]&0xffffff == accents[col] {
+								filled++
+							}
+						}
+					}
+					if (filled > 100) != (col == 0) {
+						t.Error("wrong Requiem check state", dpi, col, filled)
+					}
+				}
 			}
 			if !filters && colors[0x452e2c] < 100 {
 				t.Error("missing urgent countdown")

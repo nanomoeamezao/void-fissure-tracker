@@ -41,6 +41,31 @@ func TestRoundTrip(t *testing.T) {
 		}
 	}
 }
+func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "watch.json")
+	data := `{"version":1,"categories":{
+		"normal":{"missions":["Defense"],"nodes":[]},
+		"steelPath":{"missions":[],"nodes":["SolNode232"]},
+		"voidStorms":{"missions":[],"nodes":[]}
+	}}`
+	if err := os.WriteFile(p, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []fissure.Event{{Mode: fissure.Normal, Mission: "Defense"}, {Mode: fissure.SteelPath, NodeID: "SolNode232"}} {
+		if !w.Matches(e) {
+			t.Fatal("lost saved filter", e)
+		}
+		e.Tier = "Requiem"
+		if w.Matches(e) {
+			t.Error("Requiem enabled on upgrade", e.Mode)
+		}
+	}
+}
+
 func TestInvalid(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	for _, s := range []string{"{", `{"version":1,"categories":{}}`, `{"version":2}`} {
