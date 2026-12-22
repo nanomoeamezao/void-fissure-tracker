@@ -35,7 +35,8 @@ func Validate(w fissure.Watch) error {
 func Load(path string) (fissure.Watch, int, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return fissure.Defaults(), defaultScale, nil
+		w := fissure.Defaults()
+		return w, defaultScale, Save(path, w, defaultScale)
 	}
 	if err != nil {
 		return nil, defaultScale, err
@@ -49,6 +50,14 @@ func Load(path string) (fissure.Watch, int, error) {
 	}
 	if err = Validate(f.Categories); err != nil {
 		return nil, defaultScale, err
+	}
+	if f.ScalePercent == nil {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(data, &fields); err != nil {
+			return f.Categories, defaultScale, err
+		}
+		fields["scalePercent"] = json.RawMessage(strconv.Itoa(defaultScale))
+		return f.Categories, defaultScale, write(path, fields)
 	}
 	var scale int
 	if json.Unmarshal(f.ScalePercent, &scale) != nil || scale < 75 || scale > 200 {
@@ -68,7 +77,11 @@ func Save(path string, w fissure.Watch, scale int) error {
 		s.Missions = slices.Compact(s.Missions)
 		categories[k] = s
 	}
-	body, err := json.MarshalIndent(file{1, json.RawMessage(strconv.Itoa(scale)), categories}, "", "  ")
+	return write(path, file{1, json.RawMessage(strconv.Itoa(scale)), categories})
+}
+
+func write(path string, value any) error {
+	body, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}

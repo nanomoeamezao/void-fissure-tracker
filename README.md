@@ -23,9 +23,9 @@ Each edit saves `%APPDATA%\VoidFissures\watchlist.json`. The versioned JSON stor
 
 ## App scaling
 
-Choose **Quit** from the tray before editing `%APPDATA%\VoidFissures\watchlist.json`. If the file is missing, change a filter and change it back to create it first.
+At startup, the app creates `%APPDATA%\VoidFissures\watchlist.json` if needed and adds `"scalePercent": 100` to watchlists missing that setting. Existing values stay unchanged.
 
-Set `scalePercent` at the top level. If missing, insert `"scalePercent": 125,` just below `"version": 1,`. Keep the existing `categories` and relaunch the app.
+To change the scale, choose **Quit** from the tray, edit `scalePercent` in the file and relaunch the app.
 
 Use a whole number from 75 to 200. The setting multiplies Windows display scaling on each monitor. For example, `80` on a 125% display gives 100% effective scaling. Missing or invalid values default to `100`. The app limits enlargement to keep the minimum window size on screen.
 

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"bytes"
+	"encoding/json"
 	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
@@ -10,12 +11,26 @@ import (
 	"voidfissures/internal/fissure"
 )
 
+func checkDefaultScale(t *testing.T, path string) map[string]json.RawMessage {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil || string(fields["scalePercent"]) != "100" {
+		t.Fatal("missing numeric scalePercent default", string(data), err)
+	}
+	return fields
+}
+
 func TestMissing(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "sub", "watch.json")
 	w, scale, err := Load(p)
 	if err != nil || scale != 100 || !reflect.DeepEqual(w, fissure.Defaults()) {
 		t.Fatal(w, scale, err)
 	}
+	checkDefaultScale(t, p)
 	for k := range w {
 		w[k] = fissure.Selection{Missions: []string{}, Nodes: []string{}}
 	}
@@ -43,7 +58,7 @@ func TestRoundTrip(t *testing.T) {
 }
 func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
-	data := `{"version":1,"categories":{
+	data := `{"version":1,"extra":true,"categories":{
 		"normal":{"missions":["Defense"],"nodes":[]},
 		"steelPath":{"missions":[],"nodes":["SolNode232"]},
 		"voidStorms":{"missions":[],"nodes":[]}
@@ -54,6 +69,13 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 	w, scale, err := Load(p)
 	if err != nil || scale != 100 {
 		t.Fatal(scale, err)
+	}
+	if fields := checkDefaultScale(t, p); string(fields["extra"]) != "true" {
+		t.Fatal("lost unrelated settings")
+	}
+	w, _, err = Load(p)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, e := range []fissure.Event{{Mode: fissure.Normal, Mission: "Defense"}, {Mode: fissure.SteelPath, NodeID: "SolNode232"}} {
 		if !w.Matches(e) {
@@ -68,7 +90,7 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 
 func TestScaleKeepsFilters(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
-	for value, want := range map[string]int{"75": 75, "87": 87, "200": 200, "0": 100, "74": 100, "201": 100, "1.5": 100, `"large"`: 100} {
+	for value, want := range map[string]int{"75": 75, "87": 87, "100": 100, "200": 200, "0": 100, "74": 100, "201": 100, "1.5": 100, "null": 100, `"large"`: 100} {
 		data := `{"version":1,"scalePercent":` + value + `,"categories":{
 			"normal":{"missions":["Defense"],"nodes":[]},
 			"steelPath":{"missions":[],"nodes":[]},
@@ -80,6 +102,9 @@ func TestScaleKeepsFilters(t *testing.T) {
 		w, scale, err := Load(p)
 		if err != nil || scale != want || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
 			t.Errorf("scalePercent %s gave %d, watch %v, error %v", value, scale, w, err)
+		}
+		if got, err := os.ReadFile(p); err != nil || string(got) != data {
+			t.Errorf("rewrote existing scalePercent %s on startup", value)
 		}
 	}
 }

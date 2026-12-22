@@ -17,7 +17,7 @@ import (
 
 func newController(path string, hooks tracker.Hooks) (*tracker.Controller, int) {
 	w, scale, err := settings.Load(path)
-	if err != nil {
+	if w == nil {
 		w = fissure.Watch{}
 		for _, mode := range modes {
 			w[mode] = fissure.Selection{Nodes: []string{}, Missions: []string{}}

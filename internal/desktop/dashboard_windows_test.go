@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -62,6 +63,27 @@ func TestScaledDashboard(t *testing.T) {
 		if w.frame.hit(w.screen, x, y).kind != filterTab {
 			t.Fatalf("Filters missed at %d DPI", step.monitor)
 		}
+	}
+}
+
+func TestReadOnlyWatchlistKeepsFilters(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "watch.json")
+	data := `{"version":1,"categories":{
+		"normal":{"missions":["Defense"],"nodes":[]},
+		"steelPath":{"missions":[],"nodes":[]},
+		"voidStorms":{"missions":[],"nodes":[]}
+	}}`
+	if err := os.WriteFile(path, []byte(data), 0400); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(path, 0600)
+	c, scale := newController(path, tracker.Hooks{})
+	v := c.View()
+	if scale != 100 || v.SettingsError == "" || !v.Watch.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+		t.Fatal("failed to keep filters and report the write error", scale, v)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != data {
+		t.Fatal("changed read-only watchlist", err)
 	}
 }
 
