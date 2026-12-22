@@ -146,6 +146,18 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 			c.fill(p.thumb(s.offset[i]).inset(2), color, 5)
 		}
 	}
+	for i, r := range l.omnia {
+		if r.width() == 0 {
+			continue
+		}
+		at := s.view.NextOmnia[modes[i]]
+		value := "Updating…"
+		if at.After(now) {
+			value = "≈" + at.Local().Format("15:04") + " · " + countdown(at.Sub(now))
+		}
+		c.text(r, "Next Omnia", medium, tierColors["Omnia"], left)
+		c.text(r, value, regular, 0xc3cedc, right)
+	}
 }
 
 func (c *canvas) label(r box, name, region string, f face) {
@@ -222,15 +234,20 @@ func (c *canvas) checkbox(x, y int, target, hover, focus action, checked, viaTyp
 
 func (c *canvas) mission(r box, e fissure.Event, now time.Time) {
 	d := e.End.Sub(now)
-	value := countdown(d)
-	width := c.widthOf(value, mono) + 16
-	clock := r.span(r.right-width-15, width).band(r.midY()-13, 26)
+	prefix, font := "", mono
 	bg, ink := uint32(0x283344), uint32(0xe5edf8)
-	if d < 10*time.Minute {
+	if e.Start.After(now) {
+		d = e.Start.Sub(now)
+		prefix, font = "Starts in ", medium
+		bg, ink = 0x352c49, accents[2]
+	} else if d < 10*time.Minute {
 		bg, ink = 0x452e2c, 0xffb298
 	}
+	value := prefix + countdown(d)
+	width := c.widthOf(value, font) + 16
+	clock := r.span(r.right-width-15, width).band(r.midY()-13, 26)
 	c.fill(clock, bg, 5)
-	c.text(clock, value, mono, ink, center)
+	c.text(clock, value, font, ink, center)
 	content := r.span(r.left+15, r.width()-30)
 	name := content.span(content.left, clock.left-content.left-6)
 	line := name.band(r.top+39, 22)

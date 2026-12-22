@@ -37,6 +37,7 @@ func (p panel) thumb(offset int) box {
 type layout struct {
 	width, height int
 	tabs          [2]box
+	omnia         [2]box
 	requiem       [2]box
 	search        box
 	panels        []panel
@@ -72,10 +73,17 @@ func (s *screen) layout(width, height int) layout {
 			count = len(s.rows[i])
 		}
 		body := top + header
-		n := max(1, (height-16-body)/row)
+		footer := 0
+		if !s.filters && i < len(l.omnia) && !s.view.NextOmnia[modes[i]].IsZero() {
+			footer = 34
+		}
+		n := max(1, (height-16-body-footer)/row)
 		bottom := body + min(n, count)*row
 		if count == 0 {
 			bottom = body + 76
+		}
+		if footer > 0 {
+			l.omnia[i] = box{left + 10, bottom + 4, right - 10, bottom + footer}
 		}
 		p := panel{box{left, top, right, bottom}, body, row, count, n, modeWidth}
 		s.offset[i] = min(s.offset[i], p.limit())

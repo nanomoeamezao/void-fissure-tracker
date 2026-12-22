@@ -2,6 +2,7 @@ package tracker
 
 import (
 	"errors"
+	"strings"
 	"time"
 	"voidfissures/internal/feed"
 	"voidfissures/internal/fissure"
@@ -84,12 +85,29 @@ func (s *State) Tick(now time.Time) []fissure.Event {
 func (s *State) Active(now time.Time) []fissure.Event {
 	rows := make([]fissure.Event, 0)
 	for _, e := range s.events {
-		if !e.Start.After(now) && e.End.After(now) && s.watch.Matches(e) {
+		if (e.Mode == fissure.VoidStorms || !e.Start.After(now)) && e.End.After(now) && s.watch.Matches(e) {
 			rows = append(rows, e)
 		}
 	}
 	fissure.Sort(rows)
 	return rows
+}
+func (s *State) nextOmnia(now time.Time) map[fissure.Mode]time.Time {
+	next := make(map[fissure.Mode]time.Time, 2)
+	for _, e := range s.events {
+		if e.Tier != "Omnia" || e.Mode == fissure.VoidStorms || strings.HasPrefix(e.NodeID, "TauNode") {
+			continue
+		}
+		if !e.Start.After(now) && e.End.After(now) && e.End.After(next[e.Mode]) {
+			next[e.Mode] = e.End
+		}
+	}
+	const overlap = 4*time.Minute + 30*time.Second
+	const tickOffset = 3 * time.Second
+	for mode, end := range next {
+		next[mode] = end.Add(-overlap - tickOffset).Round(time.Minute).Add(tickOffset)
+	}
+	return next
 }
 func (s *State) NextChange(now time.Time) (time.Time, bool) {
 	var next time.Time

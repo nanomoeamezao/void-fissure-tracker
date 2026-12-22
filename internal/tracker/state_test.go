@@ -96,6 +96,23 @@ func TestBoundary(t *testing.T) {
 	ids(t, s.Active(at(100)))
 	ids(t, s.Tick(at(100)))
 }
+func TestEarlyVoidStorm(t *testing.T) {
+	storm := fissure.Event{ID: "storm", NodeID: "CrewBattleNode531", Mission: "Survival", Mode: fissure.VoidStorms, Start: at(20), End: at(100)}
+	other := storm
+	other.ID, other.NodeID, other.Mission = "other", "CrewBattleNode509", "Skirmish"
+	s := NewState(fissure.Defaults())
+	ids(t, apply(t, s, 10, storm, other, mission("normal", 30)))
+	ids(t, s.Active(at(10)), "storm")
+	s.SetWatch(nil)
+	ids(t, s.Active(at(11)))
+	s.SetWatch(fissure.Watch{fissure.VoidStorms: {Missions: []string{"Survival"}}})
+	ids(t, s.Active(at(19)), "storm")
+	ids(t, s.Tick(at(19)))
+	ids(t, s.Tick(at(20)), "storm")
+	ids(t, s.Active(at(20)), "storm")
+	ids(t, s.Tick(at(21)))
+	ids(t, s.Active(at(100)))
+}
 func TestOutage(t *testing.T) {
 	s := NewState(fissure.Defaults())
 	apply(t, s, 10)

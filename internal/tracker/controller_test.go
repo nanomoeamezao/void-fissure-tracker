@@ -28,6 +28,48 @@ func active(id string, offset time.Duration) fissure.Event {
 	e.End = e.Start.Add(time.Hour)
 	return e
 }
+func TestNextOmnia(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now()
+		normal := fissure.Event{
+			ID: "a", Mode: fissure.Normal, Tier: "Omnia", NodeID: "SolNode309",
+			Start: now, End: now.Add(5*time.Minute + 12*time.Second),
+		}
+		steel := normal
+		steel.ID, steel.Mode, steel.End = "b", fissure.SteelPath, now.Add(47*time.Minute+time.Second)
+		short, tau, other := normal, normal, normal
+		short.ID, short.NodeID, short.End = "c", "SolNode717", now.Add(4*time.Minute)
+		tau.ID, tau.NodeID, tau.End = "d", "TauNode124", now.Add(time.Hour)
+		other.ID, other.Tier, other.End = "e", "Axi", now.Add(time.Hour)
+		c := launch(t, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+			switch time.Since(now) {
+			case 0:
+				return current(normal, steel, short, tau, other), 0, nil
+			case time.Minute:
+				next := normal
+				next.ID, next.End = "f", now.Add(90*time.Minute+20*time.Second)
+				return current(next, tau), 0, nil
+			default:
+				return feed.Snapshot{}, 0, errors.New("offline")
+			}
+		}})
+		v := c.View()
+		ids(t, v.Active)
+		if !v.NextOmnia[fissure.Normal].Equal(now.Add(time.Minute+3*time.Second)) ||
+			!v.NextOmnia[fissure.SteelPath].Equal(now.Add(42*time.Minute+3*time.Second)) {
+			t.Fatal(v.NextOmnia)
+		}
+		wait(time.Minute)
+		v = c.View()
+		if len(v.NextOmnia) != 1 || !v.NextOmnia[fissure.Normal].Equal(now.Add(86*time.Minute+3*time.Second)) {
+			t.Fatal(v.NextOmnia)
+		}
+		wait(time.Minute)
+		if len(c.View().NextOmnia) != 0 {
+			t.Fatal("stale estimate after a failed refresh")
+		}
+	})
+}
 func TestInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := 0

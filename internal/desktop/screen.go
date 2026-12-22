@@ -170,8 +170,10 @@ func (s *screen) refresh(now time.Time) {
 		s.active[i] = rows
 	}
 }
-func (s *screen) total() int    { return len(s.active[0]) + len(s.active[1]) + len(s.active[2]) }
-func (s *screen) ticking() bool { return !s.filters && !s.view.Paused && s.total() > 0 }
+func (s *screen) total() int { return len(s.active[0]) + len(s.active[1]) + len(s.active[2]) }
+func (s *screen) ticking() bool {
+	return !s.filters && !s.view.Paused && (s.total() > 0 || len(s.view.NextOmnia) > 0)
+}
 func countdown(d time.Duration) string {
 	if d <= 0 {
 		return ""

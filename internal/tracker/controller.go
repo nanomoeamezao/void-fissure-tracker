@@ -18,15 +18,16 @@ type Hooks struct {
 	Publish      func(View)
 }
 type View struct {
-	Revision          uint64          `json:"revision"`
-	Active            []fissure.Event `json:"active"`
-	Watch             fissure.Watch   `json:"watch"`
-	LastSuccess       time.Time       `json:"lastSuccess"`
-	Loading           bool            `json:"loading"`
-	Paused            bool            `json:"paused"`
-	FeedError         string          `json:"feedError"`
-	SettingsError     string          `json:"settingsError"`
-	NotificationError string          `json:"notificationError"`
+	Revision          uint64                     `json:"revision"`
+	Active            []fissure.Event            `json:"active"`
+	NextOmnia         map[fissure.Mode]time.Time `json:"nextOmnia"`
+	Watch             fissure.Watch              `json:"watch"`
+	LastSuccess       time.Time                  `json:"lastSuccess"`
+	Loading           bool                       `json:"loading"`
+	Paused            bool                       `json:"paused"`
+	FeedError         string                     `json:"feedError"`
+	SettingsError     string                     `json:"settingsError"`
+	NotificationError string                     `json:"notificationError"`
 }
 type edit struct {
 	w      fissure.Watch
@@ -93,7 +94,12 @@ func (s *session) reset(ctx context.Context) {
 }
 func (s *session) publish() {
 	s.view.Revision++
-	s.view.Active = s.state.Active(time.Now())
+	now := time.Now()
+	s.view.Active = s.state.Active(now)
+	s.view.NextOmnia = nil
+	if !s.state.baseline.IsZero() && s.view.FeedError == "" {
+		s.view.NextOmnia = s.state.nextOmnia(now)
+	}
 	c := s.c
 	c.mu.Lock()
 	c.view = s.view

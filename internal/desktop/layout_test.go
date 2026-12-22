@@ -144,3 +144,24 @@ func TestActiveScrolling(t *testing.T) {
 		t.Fatal("expired rows kept old offset")
 	}
 }
+
+func TestOmniaBelowMissions(t *testing.T) {
+	s := testScreen(t)
+	now := time.Now()
+	s.view.NextOmnia = map[fissure.Mode]time.Time{fissure.Normal: now.Add(time.Hour), fissure.SteelPath: now.Add(time.Minute)}
+	if !s.ticking() || s.total() != 0 {
+		t.Fatal("estimates should tick without counting as matches")
+	}
+	s.active[1] = make([]fissure.Event, 10)
+	l := s.layout(708, 360)
+	for i, r := range l.omnia {
+		p := l.panels[i]
+		if r.top < p.bottom || r.bottom > l.height || r.left < p.left || r.right > p.right || r.height() < 18 {
+			t.Fatal("estimate outside its column", r, p)
+		}
+	}
+	s.filters = true
+	if s.layout(708, 360).omnia != [2]box{} || s.ticking() {
+		t.Fatal("estimates leaked into Filters")
+	}
+}

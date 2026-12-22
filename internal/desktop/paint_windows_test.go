@@ -113,10 +113,19 @@ func TestNativePaint(t *testing.T) {
 	s := testScreen(t)
 	s.view.Watch, _ = s.toggle(action{kind: requiemToggle, col: 0})
 	now := time.Unix(100, 0)
+	s.view.NextOmnia = map[fissure.Mode]time.Time{
+		fissure.Normal:    now.Add(112 * time.Minute),
+		fissure.SteelPath: now.Add(4 * time.Minute),
+	}
 	for i, mode := range modes {
 		s.active[i] = []fissure.Event{{Mode: mode, Node: []string{"Belenus", "Tuvul Commons", "Lu-Yan"}[i], Region: []string{"Void", "Zariman", "Veil"}[i], Tier: []string{"Neo", "Omnia", "Axi"}[i], Mission: []string{"Defense", "Void Cascade", "Survival"}[i], End: now.Add([]time.Duration{2042 * time.Second, 516 * time.Second, 3031 * time.Second}[i])}}
 	}
-	for _, size := range []struct{ width, dpi int }{{708, 72}, {850, 77}, {708, 96}, {850, 120}, {1148, 144}, {708, 192}} {
+	start := now.Add(4*time.Minute + 3*time.Second)
+	s.active[2] = append(s.active[2], fissure.Event{
+		Mode: fissure.VoidStorms, Node: "Fenton's Field", Region: "Pluto",
+		Tier: "Axi", Mission: "Survival", Start: start, End: start.Add(90 * time.Minute),
+	})
+	for _, size := range []struct{ width, dpi int }{{708, 72}, {850, 77}, {708, 78}, {708, 96}, {850, 120}, {1148, 144}, {708, 192}} {
 		dpi := size.dpi
 		for _, filters := range []bool{false, true} {
 			s.filters = filters
@@ -161,6 +170,12 @@ func TestNativePaint(t *testing.T) {
 			}
 			if !filters && colors[0x452e2c] < 100 {
 				t.Error("missing urgent countdown")
+			}
+			if !filters && colors[0x352c49] < 100 {
+				t.Error("missing upcoming storm countdown")
+			}
+			if width := c.widthOf("Next Omnia", medium) + 8 + c.widthOf("≈23:59 · 1:59:59", regular); !filters && width > l.omnia[0].width() {
+				t.Errorf("Omnia time needs %d pixels, got %d at %d dpi", width, l.omnia[0].width(), dpi)
 			}
 			if dir := os.Getenv("VOIDFISSURES_PREVIEW"); dir != "" && dpi == 120 {
 				name := "active.png"
