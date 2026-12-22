@@ -22,7 +22,7 @@ func TestHiddenWindow(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w := &dashboard{screen: testScreen(t)}
-	if err := w.create(100); err != nil {
+	if err := w.create(&settings.Preferences{ScalePercent: 100}); err != nil {
 		t.Fatal(err)
 	}
 	defer w.destroy()
@@ -50,28 +50,40 @@ func TestHiddenWindow(t *testing.T) {
 func TestTrayAlwaysOnTop(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	w := &dashboard{screen: testScreen(t)}
-	if err := w.create(100); err != nil {
+	path := filepath.Join(t.TempDir(), "watchlist.json")
+	data := `{"version":1,"scalePercent":110,"categories":{
+		"normal":{"missions":["Defense"],"nodes":[],"requiem":true},
+		"steelPath":{"missions":[],"nodes":[]},
+		"voidStorms":{"missions":[],"nodes":[]}
+	}}`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
-	defer w.destroy()
-	tr := tray{dashboard: w.hwnd}
+	launch := func() *dashboard {
+		c, prefs := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+			return feed.Snapshot{At: time.Now()}, 0, nil
+		}})
+		if prefs.ScalePercent != 110 || !c.View().Watch.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense", Tier: "Requiem"}) {
+			t.Fatal("tray toggle lost the saved scale or filter")
+		}
+		w := &dashboard{screen: testScreen(t), controller: c}
+		if err := w.create(prefs); err != nil {
+			t.Fatal(err)
+		}
+		go c.Run(t.Context())
+		return w
+	}
+	w := launch()
+	defer func() { w.destroy() }()
 	bounds := func() rect {
 		var r rect
 		user32.NewProc("GetWindowRect").Call(w.hwnd, uintptr(unsafe.Pointer(&r)))
 		return r
 	}
 	original := bounds()
-	for i, want := range []bool{false, true, false} {
-		if i > 0 {
-			go func() {
-				tr.menuCommand(toggleTopmost, true)
-				post.Call(w.hwnd, stopDashboard, 0, 0)
-			}()
-			if err := w.loop(); err != nil {
-				t.Fatal(err)
-			}
-		}
+	check := func(want bool) {
+		t.Helper()
+		tr := tray{dashboard: w.hwnd}
 		menu := tr.createMenu(true)
 		var label [32]uint16
 		user32.NewProc("GetMenuStringW").Call(menu, toggleTopmost, uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)), 0)
@@ -88,13 +100,28 @@ func TestTrayAlwaysOnTop(t *testing.T) {
 			t.Fatalf("expected hidden, unmoved dashboard with topmost %t, style %#x", want, style)
 		}
 	}
+	check(false)
+	for _, want := range []bool{true, false} {
+		tr := tray{dashboard: w.hwnd}
+		go func() {
+			tr.menuCommand(toggleTopmost, true)
+			post.Call(tr.dashboard, stopDashboard, 0, 0)
+		}()
+		if err := w.loop(); err != nil {
+			t.Fatal(err)
+		}
+		check(want)
+		w.destroy()
+		w = launch()
+		check(want)
+	}
 }
 
 func TestScaledDashboard(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w := &dashboard{screen: testScreen(t)}
-	if err := w.create(80); err != nil {
+	if err := w.create(&settings.Preferences{ScalePercent: 80}); err != nil {
 		t.Fatal(err)
 	}
 	defer w.destroy()
@@ -116,7 +143,7 @@ func TestScaledDashboard(t *testing.T) {
 
 func TestReadOnlyWatchlistKeepsFilters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "watch.json")
-	data := `{"version":1,"categories":{
+	data := `{"version":1,"alwaysOnTop":true,"categories":{
 		"normal":{"missions":["Defense"],"nodes":[]},
 		"steelPath":{"missions":[],"nodes":[]},
 		"voidStorms":{"missions":[],"nodes":[]}
@@ -125,10 +152,10 @@ func TestReadOnlyWatchlistKeepsFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(path, 0600)
-	c, scale := newController(path, tracker.Hooks{})
+	c, prefs := newController(path, tracker.Hooks{})
 	v := c.View()
-	if scale != 100 || v.SettingsError == "" || !v.Watch.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
-		t.Fatal("failed to keep filters and report the write error", scale, v)
+	if prefs.ScalePercent != 100 || !prefs.AlwaysOnTop || v.SettingsError == "" || !v.Watch.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+		t.Fatal("failed to keep filters and report the write error", prefs, v)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != data {
 		t.Fatal("changed read-only watchlist", err)
@@ -137,14 +164,15 @@ func TestReadOnlyWatchlistKeepsFilters(t *testing.T) {
 
 func TestDashboardInput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "watch.json")
-	if err := settings.Save(path, fissure.Defaults(), 125); err != nil {
+	want := settings.Preferences{ScalePercent: 125, AlwaysOnTop: true}
+	if err := settings.Save(path, fissure.Defaults(), want); err != nil {
 		t.Fatal(err)
 	}
-	c, scale := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+	c, prefs := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
 		return feed.Snapshot{At: time.Now()}, 0, nil
 	}})
-	if scale != 125 {
-		t.Fatal("configured scale missing", scale)
+	if *prefs != want {
+		t.Fatal("window settings missing", prefs)
 	}
 	go c.Run(t.Context())
 	s := testScreen(t)
@@ -157,9 +185,9 @@ func TestDashboardInput(t *testing.T) {
 	s.search("Tuvul")
 	s.activate(action{cell, 1, 0, 0}, c)
 	s.search("")
-	w, savedScale, err := settings.Load(path)
-	if savedScale != 125 {
-		t.Fatal("filter edit lost scale", savedScale)
+	w, saved, err := settings.Load(path)
+	if saved != want {
+		t.Fatal("filter edit lost window settings", saved)
 	}
 	if err != nil || !slices.Contains(w[fissure.Normal].Nodes, "SolNode232") || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") || slices.Contains(w[fissure.Normal].Missions, "Defense") {
 		t.Fatal(w, err)

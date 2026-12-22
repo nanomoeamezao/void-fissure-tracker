@@ -14,9 +14,15 @@ import (
 
 const defaultScale = 100
 
+type Preferences struct {
+	ScalePercent int
+	AlwaysOnTop  bool
+}
+
 type file struct {
 	Version      int             `json:"version"`
 	ScalePercent json.RawMessage `json:"scalePercent"`
+	AlwaysOnTop  json.RawMessage `json:"alwaysOnTop"`
 	Categories   fissure.Watch   `json:"categories"`
 }
 
@@ -32,40 +38,42 @@ func Validate(w fissure.Watch) error {
 	}
 	return nil
 }
-func Load(path string) (fissure.Watch, int, error) {
+func Load(path string) (fissure.Watch, Preferences, error) {
+	prefs := Preferences{ScalePercent: defaultScale}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		w := fissure.Defaults()
-		return w, defaultScale, Save(path, w, defaultScale)
+		return w, prefs, Save(path, w, prefs)
 	}
 	if err != nil {
-		return nil, defaultScale, err
+		return nil, prefs, err
 	}
 	var f file
 	if err = json.Unmarshal(data, &f); err != nil {
-		return nil, defaultScale, err
+		return nil, prefs, err
 	}
 	if f.Version != 1 {
-		return nil, defaultScale, fmt.Errorf("unsupported watchlist version %d", f.Version)
+		return nil, prefs, fmt.Errorf("unsupported watchlist version %d", f.Version)
 	}
 	if err = Validate(f.Categories); err != nil {
-		return nil, defaultScale, err
+		return nil, prefs, err
 	}
+	prefs.AlwaysOnTop = string(f.AlwaysOnTop) == "true"
 	if f.ScalePercent == nil {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
-			return f.Categories, defaultScale, err
+			return f.Categories, prefs, err
 		}
 		fields["scalePercent"] = json.RawMessage(strconv.Itoa(defaultScale))
-		return f.Categories, defaultScale, write(path, fields)
+		return f.Categories, prefs, write(path, fields)
 	}
 	var scale int
-	if json.Unmarshal(f.ScalePercent, &scale) != nil || scale < 75 || scale > 200 {
-		scale = defaultScale
+	if json.Unmarshal(f.ScalePercent, &scale) == nil && scale >= 75 && scale <= 200 {
+		prefs.ScalePercent = scale
 	}
-	return f.Categories, scale, nil
+	return f.Categories, prefs, nil
 }
-func Save(path string, w fissure.Watch, scale int) error {
+func Save(path string, w fissure.Watch, prefs Preferences) error {
 	if err := Validate(w); err != nil {
 		return err
 	}
@@ -77,7 +85,12 @@ func Save(path string, w fissure.Watch, scale int) error {
 		s.Missions = slices.Compact(s.Missions)
 		categories[k] = s
 	}
-	return write(path, file{1, json.RawMessage(strconv.Itoa(scale)), categories})
+	return write(path, file{
+		Version:      1,
+		ScalePercent: json.RawMessage(strconv.Itoa(prefs.ScalePercent)),
+		AlwaysOnTop:  json.RawMessage(strconv.FormatBool(prefs.AlwaysOnTop)),
+		Categories:   categories,
+	})
 }
 
 func write(path string, value any) error {

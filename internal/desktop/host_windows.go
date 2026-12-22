@@ -15,20 +15,20 @@ import (
 	"voidfissures/internal/tracker"
 )
 
-func newController(path string, hooks tracker.Hooks) (*tracker.Controller, int) {
-	w, scale, err := settings.Load(path)
+func newController(path string, hooks tracker.Hooks) (*tracker.Controller, *settings.Preferences) {
+	w, prefs, err := settings.Load(path)
 	if w == nil {
 		w = fissure.Watch{}
 		for _, mode := range modes {
 			w[mode] = fissure.Selection{Nodes: []string{}, Missions: []string{}}
 		}
 	}
-	hooks.Save = func(w fissure.Watch) error { return settings.Save(path, w, scale) }
+	hooks.Save = func(w fissure.Watch) error { return settings.Save(path, w, prefs) }
 	c := tracker.New(w, hooks)
 	if err != nil {
 		c.BlockSave(err)
 	}
-	return c, scale
+	return c, &prefs
 }
 
 func Run(startHidden bool) error {
@@ -54,7 +54,7 @@ func Run(startHidden bool) error {
 	w := &dashboard{screen: newScreen(catalog)}
 	source := feed.Client{URL: feed.URL, HTTP: http.DefaultClient, Catalog: catalog}
 	var noticeErr error
-	ctrl, scale := newController(filepath.Join(cfg, "VoidFissures", "watchlist.json"), tracker.Hooks{
+	ctrl, prefs := newController(filepath.Join(cfg, "VoidFissures", "watchlist.json"), tracker.Hooks{
 		Fetch:        source.Fetch,
 		SleepCounter: sleepCounter,
 		Notify: func(e fissure.Event, valid func() bool) error {
@@ -66,7 +66,7 @@ func Run(startHidden bool) error {
 		Publish: func(tracker.View) { post.Call(w.hwnd, viewChanged, 0, 0) },
 	})
 	w.controller = ctrl
-	if err = w.create(scale); err != nil {
+	if err = w.create(prefs); err != nil {
 		return err
 	}
 	defer w.destroy()

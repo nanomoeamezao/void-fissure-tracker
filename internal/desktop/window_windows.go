@@ -6,10 +6,13 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"voidfissures/internal/settings"
 )
 
 const dashboardClass = "VoidFissures.Dashboard"
 const (
+	wsExTopmost       = 0x8
 	minWidth          = 736
 	minHeight         = 400
 	wmSize            = 5
@@ -39,7 +42,6 @@ type minMax struct{ reserved, maxSize, maxPos, minTrack, maxTrack point }
 
 func isTopmost(hwnd uintptr) bool {
 	const gwlExStyle = ^uintptr(19)
-	const wsExTopmost = 0x8
 	style, _, _ := user32.NewProc("GetWindowLongW").Call(hwnd, gwlExStyle)
 	return style&wsExTopmost != 0
 }
@@ -60,17 +62,17 @@ func monitorWorkArea(bounds rect) rect {
 }
 
 func (w *dashboard) setDPI(dpi int, work rect) {
-	requested := (dpi*w.scalePercent + 50) / 100
+	requested := (dpi*w.prefs.ScalePercent + 50) / 100
 	fit := min(int(work.right-work.left)*96/minWidth, int(work.bottom-work.top)*96/minHeight)
 	w.dpi = max(1, min(requested, fit))
 }
 
-func (w *dashboard) create(scalePercent int) error {
+func (w *dashboard) create(prefs *settings.Preferences) error {
 	var module windows.Handle
 	if err := windows.GetModuleHandleEx(2, nil, &module); err != nil {
 		return err
 	}
-	w.scalePercent = scalePercent
+	w.prefs = prefs
 	systemDPI := 96
 	if getDPI := user32.NewProc("GetDpiForSystem"); getDPI.Find() == nil {
 		dpi, _, _ := getDPI.Call()
@@ -94,7 +96,11 @@ func (w *dashboard) create(scalePercent int) error {
 	x, y := (int(work.left+work.right)-width)/2, (int(work.top+work.bottom)-height)/2
 	create := user32.NewProc("CreateWindowExW")
 	title := windows.StringToUTF16Ptr("Void Fissures")
-	hwnd, _, err := create.Call(1, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(title)), 0x02cf0000, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, uintptr(module), 0)
+	style := uintptr(1)
+	if prefs.AlwaysOnTop {
+		style |= wsExTopmost
+	}
+	hwnd, _, err := create.Call(style, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(title)), 0x02cf0000, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, uintptr(module), 0)
 	if hwnd == 0 {
 		return fmt.Errorf("create dashboard: %w", err)
 	}
@@ -201,6 +207,12 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		ok, _, err := user32.NewProc("SetWindowPos").Call(hwnd, after, 0, 0, 0, 0, swpNoActivate|swpNoMove|swpNoSize)
 		if ok == 0 {
 			windows.MessageBox(windows.HWND(hwnd), windows.StringToUTF16Ptr(err.Error()), windows.StringToUTF16Ptr("Always on top"), windows.MB_OK|windows.MB_ICONERROR)
+			return 0
+		}
+		w.prefs.AlwaysOnTop = after == hwndTopmost
+		if err := w.controller.Change(w.controller.View().Watch); err != nil {
+			w.view.SettingsError = err.Error()
+			w.sync()
 		}
 		return 0
 	case viewChanged:

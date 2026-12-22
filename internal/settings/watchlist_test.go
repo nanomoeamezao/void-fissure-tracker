@@ -26,15 +26,15 @@ func checkDefaultScale(t *testing.T, path string) map[string]json.RawMessage {
 
 func TestMissing(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "sub", "watch.json")
-	w, scale, err := Load(p)
-	if err != nil || scale != 100 || !reflect.DeepEqual(w, fissure.Defaults()) {
-		t.Fatal(w, scale, err)
+	w, prefs, err := Load(p)
+	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop || !reflect.DeepEqual(w, fissure.Defaults()) {
+		t.Fatal(w, prefs, err)
 	}
 	checkDefaultScale(t, p)
 	for k := range w {
 		w[k] = fissure.Selection{Missions: []string{}, Nodes: []string{}}
 	}
-	if err = Save(p, w, scale); err != nil {
+	if err = Save(p, w, prefs); err != nil {
 		t.Fatal(err)
 	}
 	got, _, err := Load(p)
@@ -45,14 +45,15 @@ func TestMissing(t *testing.T) {
 func TestRoundTrip(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	w := fissure.Defaults()
+	prefs := Preferences{ScalePercent: 125, AlwaysOnTop: true}
 	for _, types := range [][]string{{"Defense"}, {}} {
 		w[fissure.Normal] = fissure.Selection{Missions: types, Nodes: []string{"z", "SolNode408", "SolNode408"}}
-		if err := Save(p, w, 125); err != nil {
+		if err := Save(p, w, prefs); err != nil {
 			t.Fatal(err)
 		}
-		got, scale, err := Load(p)
-		if err != nil || scale != 125 || !reflect.DeepEqual(got[fissure.Normal], fissure.Selection{Missions: types, Nodes: []string{"SolNode408", "z"}}) {
-			t.Fatal(got, scale, err)
+		got, saved, err := Load(p)
+		if err != nil || saved != prefs || !reflect.DeepEqual(got[fissure.Normal], fissure.Selection{Missions: types, Nodes: []string{"SolNode408", "z"}}) {
+			t.Fatal(got, saved, err)
 		}
 	}
 }
@@ -66,9 +67,9 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 	if err := os.WriteFile(p, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
-	w, scale, err := Load(p)
-	if err != nil || scale != 100 {
-		t.Fatal(scale, err)
+	w, prefs, err := Load(p)
+	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop {
+		t.Fatal(prefs, err)
 	}
 	if fields := checkDefaultScale(t, p); string(fields["extra"]) != "true" {
 		t.Fatal("lost unrelated settings")
@@ -99,9 +100,9 @@ func TestScaleKeepsFilters(t *testing.T) {
 		if err := os.WriteFile(p, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		w, scale, err := Load(p)
-		if err != nil || scale != want || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
-			t.Errorf("scalePercent %s gave %d, watch %v, error %v", value, scale, w, err)
+		w, prefs, err := Load(p)
+		if err != nil || prefs.ScalePercent != want || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+			t.Errorf("scalePercent %s gave %d, watch %v, error %v", value, prefs.ScalePercent, w, err)
 		}
 		if got, err := os.ReadFile(p); err != nil || string(got) != data {
 			t.Errorf("rewrote existing scalePercent %s on startup", value)
@@ -126,7 +127,8 @@ func TestInvalid(t *testing.T) {
 func TestReplace(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	w := fissure.Defaults()
-	if err := Save(p, w, 100); err != nil {
+	prefs := Preferences{ScalePercent: 100}
+	if err := Save(p, w, prefs); err != nil {
 		t.Fatal(err)
 	}
 	old, _ := os.ReadFile(p)
@@ -136,7 +138,7 @@ func TestReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	w[fissure.Normal] = fissure.Selection{Nodes: []string{}, Missions: []string{}}
-	err = Save(p, w, 100)
+	err = Save(p, w, prefs)
 	windows.CloseHandle(h)
 	if err == nil {
 		t.Fatal("replaced locked file")
@@ -144,7 +146,7 @@ func TestReplace(t *testing.T) {
 	if b, _ := os.ReadFile(p); !bytes.Equal(b, old) {
 		t.Fatal("lost original")
 	}
-	if err = Save(p, w, 100); err != nil {
+	if err = Save(p, w, prefs); err != nil {
 		t.Fatal(err)
 	}
 }

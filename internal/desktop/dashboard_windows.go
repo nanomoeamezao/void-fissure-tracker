@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"voidfissures/internal/settings"
 	"voidfissures/internal/tracker"
 )
 
@@ -31,7 +32,7 @@ type dashboard struct {
 	hwnd, edit, editBrush, editFont uintptr
 	arrow, hand                     uintptr
 	dpi, width, height              int
-	scalePercent                    int
+	prefs                           *settings.Preferences
 	frame                           layout
 	shown, minimized, clock         bool
 	editing, tracking               bool
