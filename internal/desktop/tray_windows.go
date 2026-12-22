@@ -123,22 +123,9 @@ func trayCommand(created, msg uint32, lParam uintptr) int {
 	return 0
 }
 func trayIcon(instance uintptr) uintptr {
-	var mask [128]byte
-	var color [1024]uint32
-	abs := func(v int) int {
-		if v < 0 {
-			return -v
-		}
-		return v
-	}
-	for i := range color {
-		d := abs(2*(i%32)-31)*5 + abs(2*(i/32)-31)*4
-		color[i] = 0xff192434
-		if d < 30 || d >= 78 && d <= 115 {
-			color[i] = 0xffffd78b
-		}
-	}
-	h, _, _ := user32.NewProc("CreateIcon").Call(instance, 32, 32, 1, 32, uintptr(unsafe.Pointer(&mask)), uintptr(unsafe.Pointer(&color)))
+	const appIconID = 1
+	const imageIcon = 1
+	h, _, _ := user32.NewProc("LoadImageW").Call(instance, appIconID, imageIcon, 32, 32, 0)
 	return h
 }
 func (t *tray) addIcon() bool {

@@ -39,6 +39,12 @@ go run ./cmd/measure -pid (Get-Process VoidFissures).Id -phase active -duration 
 
 The sampler writes one JSON record per second under `dist\measurements`. The integration tests use a local server, simulated power signals and a notification recorder. They never put Windows to sleep.
 
+Explorer and the tray use the same icon. Go links the Windows resource automatically. If you replace `data/VoidFissures.ico`, regenerate the resource before building.
+
+```powershell
+go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico data/VoidFissures.ico -o internal/desktop/icon_windows_amd64.syso
+```
+
 ## Sources
 
 The catalog uses [WFCD warframe-worldstate-data at 80675d2](https://github.com/WFCD/warframe-worldstate-data/tree/80675d208f81e33e1c8360c0d6825ea6ed91dedd). The [revision](data/source.json) and [MIT license](data/LICENSE) ship in the executable. To refresh, update both JSON catalogs and the associated revision and license together, then rebuild and check the live feed.
