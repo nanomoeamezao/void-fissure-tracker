@@ -1,0 +1,129 @@
+package tracker
+
+import (
+	"slices"
+	"testing"
+	"time"
+	"voidfissures/internal/feed"
+	"voidfissures/internal/fissure"
+)
+
+func at(n int) time.Time { return time.Unix(int64(n), 0).UTC() }
+func mission(id string, start int) fissure.Event {
+	return fissure.Event{ID: id, NodeID: "SolNode408", Mission: "Defense", Mode: fissure.Normal, Start: at(start), End: at(100)}
+}
+func apply(t *testing.T, s *State, n int, events ...fissure.Event) []fissure.Event {
+	t.Helper()
+	a, err := s.Apply(feed.Snapshot{At: at(n), Events: events}, at(n))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+func ids(t *testing.T, rows []fissure.Event, want ...string) {
+	t.Helper()
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.ID)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+func TestBaseline(t *testing.T) {
+	w := fissure.Defaults()
+	w[fissure.Normal] = fissure.Selection{Nodes: []string{"SolNode408"}, Missions: []string{"Defense"}}
+	s := NewState(w)
+	a, b := mission("a", 1), mission("b", 25)
+	ids(t, apply(t, s, 10, a))
+	ids(t, s.Active(at(10)), "a")
+	ids(t, apply(t, s, 20, a))
+	ids(t, apply(t, s, 30, a, b, b), "b")
+	ids(t, s.Active(at(30)), "a", "b")
+	ids(t, apply(t, s, 31, b, a))
+}
+func TestEdit(t *testing.T) {
+	s := NewState(nil)
+	a := mission("a", 5)
+	apply(t, s, 10)
+	ids(t, apply(t, s, 20, mission("b", 15), a))
+	s.SetWatch(fissure.Defaults())
+	ids(t, s.Active(at(20)), "a", "b")
+	ids(t, s.Tick(at(21)))
+	apply(t, s, 25)
+	ids(t, s.Active(at(25)))
+	ids(t, apply(t, s, 30, a))
+}
+func TestBoundary(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	a := mission("a", 20)
+	apply(t, s, 10, a)
+	ids(t, s.Active(at(19)))
+	if next, ok := s.NextChange(at(10)); !ok || !next.Equal(at(20)) {
+		t.Fatal(next)
+	}
+	ids(t, s.Tick(at(20)), "a")
+	ids(t, s.Tick(at(21)))
+	ids(t, s.Active(at(99)), "a")
+	ids(t, s.Active(at(100)))
+	ids(t, s.Tick(at(100)))
+}
+func TestOutage(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	apply(t, s, 10)
+	expired := mission("z", 21)
+	expired.End = at(48)
+	ids(t, apply(t, s, 50, mission("late", 8), mission("fresh", 11), expired), "fresh")
+}
+func TestStale(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	a := mission("a", 1)
+	apply(t, s, 10, a)
+	ids(t, apply(t, s, 10, a))
+	if _, err := s.Apply(feed.Snapshot{At: at(5)}, at(55)); err == nil {
+		t.Fatal("stale")
+	}
+	ids(t, s.Active(at(55)), "a")
+	ids(t, s.Active(at(101)))
+}
+func TestCollectionRecovery(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	storm := func(id string, start int) fissure.Event {
+		e := mission(id, start)
+		e.Mode = fissure.VoidStorms
+		e.NodeID = "CrewBattleNode531"
+		return e
+	}
+	old := storm("a", 2)
+	apply(t, s, 10, old)
+	rows, err := s.Apply(feed.Snapshot{At: at(20), Events: []fissure.Event{mission("b", 15)}, Incomplete: map[fissure.Mode]bool{fissure.VoidStorms: true}}, at(20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids(t, rows, "b")
+	ids(t, s.Active(at(20)), "a", "b")
+	ids(t, apply(t, s, 30, old, storm("c", 14), mission("late", 14)), "c")
+	ids(t, s.Active(at(30)), "a", "c", "late")
+}
+func TestActivationBeforeServerClock(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	if _, err := s.Apply(feed.Snapshot{At: at(15), Events: []fissure.Event{mission("a", 12)}}, at(10)); err != nil {
+		t.Fatal(err)
+	}
+	ids(t, s.Tick(at(12)), "a")
+}
+func TestRebase(t *testing.T) {
+	s := NewState(fissure.Defaults())
+	a := mission("a", 1)
+	apply(t, s, 10, a)
+	s.Rebase()
+	ids(t, s.Tick(at(25)))
+	b := mission("b", 15)
+	out, err := s.Apply(feed.Snapshot{At: at(19), Events: []fissure.Event{a, b}}, at(25))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids(t, out)
+	ids(t, s.Active(at(25)), "a", "b")
+	ids(t, apply(t, s, 30, a, b, mission("delayed", 22), mission("new", 29)), "new")
+}

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void Fissures · Interactive preview</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#eef2f8;--muted:#a1aec2;--line:#313c4b;--panel:#1a222f;--gold:#ffda8b;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);background:#101622}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#26364c 0,transparent 76%),#0e141e;padding:clamp(22px,11vh,125px) 2.5vw 36px}
+main{width:min(1210px,100%);margin:auto}
+button,input{font:inherit;color:inherit}
+button{border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;padding:0}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid #68b7ff;outline-offset:3px}
+h1,h2,p{margin:0}
+header,nav,.panel h2,.name,.entry,.clock,.demo,.preview,.controls,.search,.option,.viewhead{display:flex;align-items:center}
+header,.demo,.viewhead{justify-content:space-between}
+.window{border-radius:14px;overflow:hidden;border:1px solid #425066;background:#111822;box-shadow:0 25px 52px -25px #000b}
+header{background:#1b2431;padding:15px 20px;gap:8px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;letter-spacing:-.4px;font-weight:600}
+nav{background:#101721;padding:3px;gap:3px;border-radius:8px;border:1px solid #303a4b}
+nav button{font-size:13px;font-weight:500;line-height:1.4;color:#adbbcc;border-radius:5px;padding:7px 15px}
+nav button:hover{background:#243042;color:white}
+nav button[aria-pressed=true]{background:#354359;color:white;box-shadow:0 2px 6px #0002,inset 0 1px #ffffff12}
+#total{font-weight:600;color:var(--gold)}
+#active,#filters{padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.panel h2{gap:9px;font-size:15px;letter-spacing:-.1px;font-weight:600;padding:13px 15px;background:#232f3f;border-bottom:1px solid #374353}
+.normal{--accent:#92caff}
+.steel{--accent:#ffcb87}
+.storm{--accent:#c6a9ff}
+.entry{gap:11px;min-height:72px;padding:13px 15px;border-bottom:1px solid var(--line)}
+.entry:last-child,.rule:last-child{border-bottom:0}
+.entry:hover,.rule:not(.titles):hover{background-color:#202b3b}
+.detail{min-width:0;flex:1}
+.name{gap:5px;flex-wrap:wrap;font-size:14px;line-height:1.35;font-weight:600;row-gap:0}
+.name span,.rule small{font-weight:400;color:var(--muted);font-size:12px}
+.detail p{margin-top:4px;font-size:13px;color:#c3cedc}
+.detail p span{color:var(--tier);font-weight:500}
+i{font-style:normal;color:#6b798e;margin:0 6px}
+.clock{padding:4px 7px;background:#283344;border-radius:5px;font:600 14px/1.25 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.015em;color:#e5edf8}
+.urgent{background:#452e2c;color:#ffb298}
+.empty{padding:29px 10px;text-align:center;color:var(--muted);font-size:13px}
+#filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.viewhead{grid-column:1/-1;gap:12px;padding:1px 1px 0}
+.viewhead p{font-size:13px;color:#bac6d6}
+.viewhead p strong{color:#f2f5f9;font-weight:500}
+.search{width:min(300px,38%);background:#0d141e;border:1px solid #39475a;border-radius:6px;padding:8px 11px;color:var(--muted);gap:8px}
+.search:focus-within{border-color:#85b8f5}
+.search input{padding:0;border:0;outline:none;width:100%;background:none;font-size:13px;color:white}
+.search input::placeholder{color:#94a3b8}
+.panel h2 button{margin-left:auto;color:#a6cfff;font-size:12px;font-weight:500}
+.panel h2 button:hover,.demo button:enabled:hover{color:white}
+.rule{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) repeat(3,18%);min-height:40px;padding:0 10px 0 16px;font-size:13px;border-bottom:1px solid #2d3747}
+.rule small{margin-left:5px}
+.rule.titles{color:var(--muted);font-size:12px;min-height:33px;background:#171e29}
+.titles span{text-align:center;color:var(--accent);font-weight:500}
+.option{justify-content:center;align-self:stretch;cursor:pointer}
+.option input{appearance:none;display:grid;place-content:center;background:#101722;border:1px solid #637186;width:17px;height:17px;cursor:pointer;border-radius:4px;margin:0}
+.option input:checked{background:var(--accent);border-color:transparent}
+.option input:checked::after{content:"";display:block;width:8px;height:4px;border:2px solid #162030;border-right:0;border-top:0;transform:translateY(-1px) rotate(-45deg)}
+.option:not(.na):hover{background:#ffffff08}
+.option:not(.na):hover input{outline:1px solid var(--accent);outline-offset:2px}
+.option.na{cursor:default;color:#657389}
+.demo{gap:12px;flex-wrap:wrap;color:#94a3b9;font-size:13px;margin:18px 3px 0}
+.preview,.controls{gap:9px;flex-wrap:wrap}
+.preview span{font-size:10px;text-transform:uppercase;letter-spacing:.1em;border:1px solid #465269;border-radius:4px;font-weight:600;padding:3px 7px;color:#b9c9de}
+.demo button{color:#c1cfe0;padding:6px 10px;border:1px solid #3a485e;border-radius:6px;background:#1a2433;font-weight:500;font-size:12px}
+#notice{position:fixed;bottom:22px;right:22px;width:min(345px,92vw);display:flex;align-items:flex-start;color:#eaf1f8;background:#1e2939;padding:16px;box-shadow:0 14px 32px #0007;border:1px solid #4d6075;border-radius:12px;gap:12px;z-index:10}
+#notice div{flex:1}
+#notice p{color:#c1cedf;margin:3px 0 0;font-size:13px}
+#notice button{padding:3px}
+#notice small{display:block;color:var(--gold);font-size:12px;margin:0 0 4px}
+[hidden]{display:none!important}
+@media(max-width:1140px){
+#active,#filters{padding:12px;gap:10px}
+.entry{padding:12px 10px;gap:7px;min-height:66px}
+.name{font-size:13px}
+.clock{font-size:13px;padding:4px 6px}
+.panel h2{padding:11px 12px}
+.rule{padding:0 6px 0 11px;grid-template-columns:minmax(0,1fr) repeat(3,19%)}
+}
+@media(max-width:960px){
+body{padding:4vh 2.5vw}
+.rule small{display:none}
+.rule.titles{font-size:11px}
+.name span{display:none}
+}
+@media(max-width:825px){
+main{max-width:620px}
+#active,#filters{grid-template-columns:1fr}
+.viewhead{align-items:flex-start;flex-direction:column}
+.search{width:100%}
+.name span,.rule small{display:inline}
+.entry{padding:10px 14px;min-height:60px;gap:12px}
+.rule.titles{font-size:12px}
+header{padding:12px}
+}
+@media(max-width:475px){
+body{padding:10px 2vw}
+header{padding:10px 8px}
+h1{font-size:15px}
+nav button{padding:6px 8px;font-size:12px;gap:4px}
+.rule small{display:none}
+.rule.titles{font-size:10px}
+.rule{font-size:12px}
+.demo{margin:14px 0;font-size:12px}
+.controls{gap:6px}
+}
+</style>
+</head>
+<body>
+
+<main>
+<div class="window">
+<header>
+<h1>Void Fissures</h1>
+<nav aria-label="Screen">
+<button id="showActive" data-choice="active" aria-controls="active" aria-pressed="true">Active <span id="total"></span></button>
+<button id="showFilters" data-choice="filters" aria-controls="filters" aria-pressed="false">Filters</button>
+</nav>
+</header>
+<section id="active" aria-label="Active matches"></section>
+<section id="filters" aria-label="Watchlist" hidden>
+<div class="viewhead">
+<p>Match <strong>any checked mission type or node</strong>. Changes apply immediately.</p>
+<label class="search"><input type="text" inputmode="search" id="query" placeholder="Find a mission, node or planet" aria-label="Search sample filters"></label>
+</div>
+<div class="panel" id="types"></div>
+<div class="panel" id="nodes"></div>
+</section>
+</div>
+<div class="demo">
+<div class="preview"><span>Preview</span> Sample data · No desktop alerts</div>
+<div class="controls">
+<button id="arrive" data-choice="simulate-storm">Simulate Void Storm</button>
+<button id="resetDemo" data-choice="reset-demo">Reset preview</button>
+</div>
+</div>
+<aside id="notice" role="status" hidden></aside>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const modes = ['Normal','Steel Path','Void Storms']
+const names = ['normal','steel','storm']
+const tiers = {Lith:'#e7a987',Meso:'#bdd1e2',Neo:'#f3cf83',Axi:'#c2affa',Omnia:'#7fe6d7'}
+const initial = [
+ ['Alchemy','',3],['Disruption','',3],['Void Cascade','',3],['Defense','',0],
+ ['Belenus','Void',3],['Ani','Void',3],['Mot','Void',3],
+ ['Luckless Expanse','Venus',4],['Enkidu Ice Drifts','Neptune',4],["Fenton's Field",'Pluto',4],['Lu-Yan','Veil',4]
+]
+const more = [
+ ['Survival','',0],['Capture','',0],['Exterminate','',0],['Skirmish','',0],['Spy','',0],
+ ['Apollo','Lua',0],['Cambire','Deimos',0],['Hydron','Sedna',0],['Spear','Mars',0],['Tuvul Commons','Zariman',0],['Iota Temple','Earth',0],['Hepit','Void',0]
+]
+const catalog = [...initial,...more]
+const storms = new Set(['Luckless Expanse','Enkidu Ice Drifts',"Fenton's Field",'Lu-Yan','Iota Temple','Skirmish'])
+const common = new Set(['Defense','Survival','Exterminate','Spy'])
+const sample = [
+ [0,'Belenus','Defense','Neo',2042],
+ [0,'Ani','Survival','Neo',1093],
+ [0,'Cambire','Alchemy','Omnia',2745],
+ [1,'Apollo','Disruption','Axi',1508],
+ [1,'Mot','Survival','Axi',2582],
+ [1,'Tuvul Commons','Void Cascade','Omnia',516],
+ [2,'Enkidu Ice Drifts','Survival','Meso',1784],
+ [2,"Fenton's Field",'Survival','Neo',946],
+ [2,'Lu-Yan','Survival','Axi',3031],
+ [0,'Hydron','Defense','Neo',2268],
+ [1,'Spear','Defense','Lith',1449],
+ [2,'Iota Temple','Skirmish','Lith',1322],
+ [0,'Hepit','Capture','Lith',2088]
+]
+const newStorm = [2,'Luckless Expanse','Survival','Lith',3275]
+let flags, entries, expanded, noticeTimer
+function clock(seconds) {
+ const part = n => String(n).padStart(2,'0')
+ return part(Math.floor(seconds/60))+':'+part(seconds%60)
+}
+function withExpiry(row) {
+ return [...row.slice(0,4),Date.now()+row[4]*1000]
+}
+function matches([mode,node,type]) {
+ return Boolean((flags[node]|flags[type]) & (1<<mode))
+}
+function remaining(end) {
+ return Math.ceil((end-Date.now())/1000)
+}
+function entry([mode,node,type,tier,end]) {
+ const region = catalog.find(r=>r[0]===node)[1]
+ const secs = remaining(end)
+ return '<div class="entry" style="--tier:'+tiers[tier]+'">'+
+  '<div class="detail"><div class="name">'+node+' <span>('+region+')</span></div><p><span>'+tier+'</span><i>·</i>'+type+'</p></div>'+
+  '<time data-end="'+end+'" class="clock'+(secs<600?' urgent':'')+'" title="Time remaining">'+clock(secs)+'</time></div>'
+}
+function drawActive() {
+ const visible = entries.filter(row=>remaining(row[4])>0 && matches(row))
+ el('total').textContent=visible.length
+ el('active').innerHTML=modes.map((mode,n)=>{
+  const rows=visible.filter(row=>row[0]===n)
+  rows.sort((a,b)=>Object.keys(tiers).indexOf(a[3])-Object.keys(tiers).indexOf(b[3]))
+  return '<div class="panel '+names[n]+'"><h2>'+mode+'</h2>'+
+   (rows.map(entry).join('') || '<div class="empty">No active matches</div>')+'</div>'
+ }).join('')
+}
+function present(title,kind) {
+ const filter=el('query').value.toLowerCase().trim()
+ const included=catalog.filter(r=>Boolean(r[1])===(kind==='nodes'))
+ const shown=included.filter(r=>filter ? (r[0]+' '+r[1]).toLowerCase().includes(filter) : expanded[kind]||initial.includes(r)||flags[r[0]])
+ let output='<h2>'+title+(filter?'':'<button data-expand="'+kind+'" aria-expanded="'+expanded[kind]+'">'+(expanded[kind]?'Show fewer':'Show more')+'</button>')+'</h2>'
+ if(!shown.length) return output+'<div class="empty">No results in the sample list</div>'
+ output+='<div class="rule titles">'+(kind==='types'?'Mission type':'Node')+modes.map((name,i)=>'<span class="'+names[i]+'">'+name+'</span>').join('')+'</div>'
+ for(const rule of shown){
+  const [name,region]=rule
+  const allowed=storms.has(name)?4:common.has(name)?7:3
+  output+='<div class="rule"><div>'+name+(region?'<small>'+region+'</small>':'')+'</div>'
+  modes.forEach((mode,i)=>{
+   const mask=1<<i
+   output+=(allowed&mask)?'<label class="option '+names[i]+'"><input type="checkbox" aria-label="'+name+', '+mode+'" data-index="'+catalog.indexOf(rule)+'" data-mask="'+mask+'" '+(flags[name]&mask?'checked':'')+'></label>':'<span class="option na" aria-label="Unavailable">—</span>'
+  })
+  output+='</div>'
+ }
+ return output
+}
+function drawFilters(){
+ el('types').innerHTML=present('Mission types','types')
+ el('nodes').innerHTML=present('Nodes','nodes')
+}
+function screen(settings){
+ el('filters').hidden=!settings
+ el('active').hidden=settings
+ el('showActive').setAttribute('aria-pressed',String(!settings))
+ el('showFilters').setAttribute('aria-pressed',String(settings))
+ if(settings) drawFilters()
+}
+function reset(){
+ flags=Object.fromEntries(catalog.map(([name,region,state])=>[name,state]))
+ entries=sample.map(withExpiry)
+ expanded={nodes:false,types:false}
+ el('query').value=''
+ el('arrive').disabled=false
+ el('notice').hidden=true
+ clearTimeout(noticeTimer)
+ drawActive()
+ screen(false)
+}
+el('showActive').onclick=()=>screen(false)
+el('showFilters').onclick=()=>screen(true)
+el('query').oninput=drawFilters
+el('filters').onclick=e=>{
+ const kind=e.target.dataset.expand
+ if(!kind) return
+ expanded[kind]=!expanded[kind]
+ drawFilters()
+ document.querySelector('[data-expand="'+kind+'"]').focus({preventScroll:true})
+}
+el('filters').onchange=e=>{
+ const check=e.target
+ if(check.type!=='checkbox') return
+ const name=catalog[check.dataset.index][0]
+ const bit=Number(check.dataset.mask)
+ flags[name]=check.checked?flags[name]|bit:flags[name]&~bit
+ drawActive()
+}
+el('resetDemo').onclick=reset
+el('arrive').onclick=()=>{
+ entries.push(withExpiry(newStorm))
+ el('arrive').disabled=true
+ drawActive()
+ screen(false)
+ if(!matches(newStorm)) return
+ el('notice').innerHTML='<div><small>Notification preview · Void Storm</small><strong>Luckless Expanse (Venus)</strong><p>Lith · Survival · 54 min left</p></div><button aria-label="Dismiss">Dismiss</button>'
+ el('notice').hidden=false
+ el('notice').querySelector('button').onclick=()=>el('notice').hidden=true
+ noticeTimer=setTimeout(()=>el('notice').hidden=true,7000)
+}
+reset()
+setInterval(()=>{
+ for(const timer of document.querySelectorAll('time')){
+  const left=remaining(Number(timer.dataset.end))
+  if(left<=0){drawActive();break}
+  timer.textContent=clock(left)
+  timer.classList.toggle('urgent',left<600)
+ }
+},1000)
+</script>
+</body>
+</html>

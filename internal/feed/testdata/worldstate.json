@@ -1,0 +1,61 @@
+{
+  "Time": 1800000000,
+  "ActiveMissions": [
+    {
+      "_id": {
+        "$oid": "a"
+      },
+      "Node": "NewNode",
+      "Activation": {
+        "$date": {
+          "$numberLong": "1800000000123"
+        }
+      },
+      "Expiry": {
+        "$date": {
+          "$numberLong": "1800004200123"
+        }
+      },
+      "MissionType": "MT_ALCHEMY",
+      "Modifier": "VoidT6"
+    },
+    {
+      "_id": {
+        "$oid": "b"
+      },
+      "Node": "SolNode232",
+      "Activation": {
+        "$date": {
+          "$numberLong": "1800000000123"
+        }
+      },
+      "Expiry": {
+        "$date": {
+          "$numberLong": "1800004200123"
+        }
+      },
+      "Hard": true,
+      "MissionType": "MT_X",
+      "Modifier": "VoidT6"
+    }
+  ],
+  "VoidStorms": [
+    {
+      "_id": {
+        "$oid": "c"
+      },
+      "Node": "CrewBattleNode531",
+      "Activation": {
+        "$date": {
+          "$numberLong": "1800000000123"
+        }
+      },
+      "Expiry": {
+        "$date": {
+          "$numberLong": "1800004200123"
+        }
+      },
+      "ActiveMissionTier": "VoidT3"
+    }
+  ]
+}

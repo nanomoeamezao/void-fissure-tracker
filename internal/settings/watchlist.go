@@ -1,0 +1,94 @@
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"golang.org/x/sys/windows"
+	"os"
+	"path/filepath"
+	"slices"
+	"voidfissures/internal/fissure"
+)
+
+type file struct {
+	Version    int           `json:"version"`
+	Categories fissure.Watch `json:"categories"`
+}
+
+func Validate(w fissure.Watch) error {
+	if len(w) != 3 {
+		return errors.New("expected three watch categories")
+	}
+	for _, m := range []fissure.Mode{fissure.Normal, fissure.SteelPath, fissure.VoidStorms} {
+		s := w[m]
+		if s.Missions == nil || s.Nodes == nil {
+			return fmt.Errorf("incomplete watch category %s", m)
+		}
+	}
+	return nil
+}
+func Load(path string) (fissure.Watch, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return fissure.Defaults(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var f file
+	if err = json.Unmarshal(data, &f); err != nil {
+		return nil, err
+	}
+	if f.Version != 1 {
+		return nil, fmt.Errorf("unsupported watchlist version %d", f.Version)
+	}
+	if err = Validate(f.Categories); err != nil {
+		return nil, err
+	}
+	return f.Categories, nil
+}
+func Save(path string, w fissure.Watch) error {
+	if err := Validate(w); err != nil {
+		return err
+	}
+	categories := w.Clone()
+	for k, s := range categories {
+		slices.Sort(s.Nodes)
+		slices.Sort(s.Missions)
+		s.Nodes = slices.Compact(s.Nodes)
+		s.Missions = slices.Compact(s.Missions)
+		categories[k] = s
+	}
+	body, err := json.MarshalIndent(file{1, categories}, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "watchlist-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.Write(append(body, '\n')); err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	from, err := windows.UTF16PtrFromString(tmp.Name())
+	if err != nil {
+		return err
+	}
+	to, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
+}
