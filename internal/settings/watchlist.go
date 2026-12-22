@@ -8,12 +8,16 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"voidfissures/internal/fissure"
 )
 
+const defaultScale = 100
+
 type file struct {
-	Version    int           `json:"version"`
-	Categories fissure.Watch `json:"categories"`
+	Version      int             `json:"version"`
+	ScalePercent json.RawMessage `json:"scalePercent"`
+	Categories   fissure.Watch   `json:"categories"`
 }
 
 func Validate(w fissure.Watch) error {
@@ -28,27 +32,31 @@ func Validate(w fissure.Watch) error {
 	}
 	return nil
 }
-func Load(path string) (fissure.Watch, error) {
+func Load(path string) (fissure.Watch, int, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return fissure.Defaults(), nil
+		return fissure.Defaults(), defaultScale, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, defaultScale, err
 	}
 	var f file
 	if err = json.Unmarshal(data, &f); err != nil {
-		return nil, err
+		return nil, defaultScale, err
 	}
 	if f.Version != 1 {
-		return nil, fmt.Errorf("unsupported watchlist version %d", f.Version)
+		return nil, defaultScale, fmt.Errorf("unsupported watchlist version %d", f.Version)
 	}
 	if err = Validate(f.Categories); err != nil {
-		return nil, err
+		return nil, defaultScale, err
 	}
-	return f.Categories, nil
+	var scale int
+	if json.Unmarshal(f.ScalePercent, &scale) != nil || scale < 75 || scale > 200 {
+		scale = defaultScale
+	}
+	return f.Categories, scale, nil
 }
-func Save(path string, w fissure.Watch) error {
+func Save(path string, w fissure.Watch, scale int) error {
 	if err := Validate(w); err != nil {
 		return err
 	}
@@ -60,7 +68,7 @@ func Save(path string, w fissure.Watch) error {
 		s.Missions = slices.Compact(s.Missions)
 		categories[k] = s
 	}
-	body, err := json.MarshalIndent(file{1, categories}, "", "  ")
+	body, err := json.MarshalIndent(file{1, json.RawMessage(strconv.Itoa(scale)), categories}, "", "  ")
 	if err != nil {
 		return err
 	}

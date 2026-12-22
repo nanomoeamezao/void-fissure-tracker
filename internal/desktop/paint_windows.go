@@ -24,7 +24,7 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 	c.fill(bounds, 0x101622, 0)
 	nav := box{l.tabs[0].left - 4, l.tabs[0].top - 4, l.tabs[1].right + 4, l.tabs[1].bottom + 4}
 	c.fill(nav, border, 8)
-	c.fill(nav.inset(1), 0x101721, 7)
+	c.fill(c.inside(nav), 0x101721, 7)
 	for i, b := range l.tabs {
 		a := action{kind: activeTab + i}
 		if focus == a {
@@ -72,11 +72,11 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 			stroke = focusColor
 		}
 		c.fill(l.search, stroke, 6)
-		c.fill(l.search.inset(1), 0x0d141e, 5)
+		c.fill(c.inside(l.search), 0x0d141e, 5)
 	}
 	for i, p := range l.panels {
 		c.fill(p.box, border, 9)
-		inside := p.inset(1)
+		inside := c.inside(p.box)
 		c.fill(inside, panelColor, 8)
 		c.fill(inside.band(inside.top, 47), headerColor, 8)
 		c.fill(inside.band(p.top+18, 30), headerColor, 0)
@@ -95,7 +95,7 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 					w := c.widthOf(label, small)
 					outline := b.span(b.right-w-6, w+12)
 					c.fill(outline, focusColor, 5)
-					c.fill(outline.inset(1), headerColor, 4)
+					c.fill(c.inside(outline), headerColor, 4)
 				}
 				ink := uint32(0xa6cfff)
 				if a == hover {
@@ -155,7 +155,11 @@ func (c *canvas) label(r box, name, region string, f face) {
 
 func (c *canvas) coverageLabel(row filterRow, width int) (region, via string) {
 	if row.region != "" && c.widthOf(row.name, regular)+6+c.widthOf(row.region, small) > width {
-		return "", row.region + " · via " + row.mission
+		detail := row.region + " · via " + row.mission
+		if c.widthOf(detail, small) > width {
+			detail = row.region + " · " + row.mission
+		}
+		return "", detail
 	}
 	return row.region, "Via " + row.mission
 }
@@ -202,7 +206,7 @@ func (c *canvas) checkbox(x, y int, target, hover, focus action, checked, viaTyp
 			edge = accent
 		}
 		c.fill(b, edge, 4)
-		c.fill(b.inset(1), 0x101722, 3)
+		c.fill(c.inside(b), 0x101722, 3)
 		if viaType {
 			c.fill(box{x - 4, y - 1, x + 5, y + 2}, accent, 1)
 		}

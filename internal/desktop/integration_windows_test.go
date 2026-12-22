@@ -61,7 +61,7 @@ func TestEndToEnd(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"Time": time.Now().Unix(), "ActiveMissions": []any{}, "VoidStorms": rows})
 		})
 		client := feed.Client{URL: feed.URL, HTTP: &http.Client{Transport: localServer{fixture}}, Catalog: catalog}
-		c := newController(path, tracker.Hooks{Fetch: client.Fetch, Notify: func(e fissure.Event, valid func() bool) error {
+		c, _ := newController(path, tracker.Hooks{Fetch: client.Fetch, Notify: func(e fissure.Event, valid func() bool) error {
 			if !valid() {
 				t.Fatal("notification belongs to a stale session")
 			}
@@ -90,7 +90,7 @@ func TestEndToEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 		check(1, "[]")
-		saved, err := settings.Load(path)
+		saved, _, err := settings.Load(path)
 		if err != nil || len(saved[fissure.VoidStorms].Missions) != 1 {
 			t.Fatal(saved, err)
 		}

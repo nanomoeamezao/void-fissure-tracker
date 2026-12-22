@@ -49,6 +49,13 @@ func dp(n, dpi int) int { return (n*96 + dpi/2) / dpi }
 func (c *canvas) scale(b box) rect {
 	return rect{int32(px(b.left, c.dpi)), int32(px(b.top, c.dpi)), int32(px(b.right, c.dpi)), int32(px(b.bottom, c.dpi))}
 }
+func (c *canvas) inside(b box) box {
+	if c.dpi >= 96 {
+		return b.inset(1)
+	}
+	r := c.scale(b)
+	return box{dp(int(r.left)+1, c.dpi), dp(int(r.top)+1, c.dpi), dp(int(r.right)-1, c.dpi), dp(int(r.bottom)-1, c.dpi)}
+}
 func rgb(hex uint32) uintptr { return uintptr(hex&0xff00 | (hex&255)<<16 | hex>>16) }
 func fontFor(f face, dpi int) uintptr {
 	size := [...]int{13, 12, 13, 14, 15, 14}[f]
@@ -106,6 +113,7 @@ func (c *canvas) fill(b box, color uint32, radius int) {
 		n := uintptr(px(radius*2, c.dpi))
 		rectRound.Call(c.dc, uintptr(r.left), uintptr(r.top), uintptr(r.right), uintptr(r.bottom), n, n)
 	} else {
+		r.bottom = max(r.top+1, r.bottom)
 		fillRect.Call(c.dc, uintptr(unsafe.Pointer(&r)), c.brush)
 	}
 }

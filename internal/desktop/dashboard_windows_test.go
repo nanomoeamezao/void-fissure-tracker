@@ -21,7 +21,7 @@ func TestHiddenWindow(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w := &dashboard{screen: testScreen(t)}
-	if err := w.create(); err != nil {
+	if err := w.create(100); err != nil {
 		t.Fatal(err)
 	}
 	defer w.destroy()
@@ -41,11 +41,41 @@ func TestHiddenWindow(t *testing.T) {
 	}
 }
 
+func TestScaledDashboard(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	w := &dashboard{screen: testScreen(t)}
+	if err := w.create(80); err != nil {
+		t.Fatal(err)
+	}
+	defer w.destroy()
+	w.filters, w.shown = true, true
+	for _, step := range []struct{ monitor, want int }{{120, 96}, {96, 77}, {120, 96}} {
+		r := rect{0, 0, 950, 540}
+		sendMessage.Call(w.hwnd, wmDPIChanged, uintptr(step.monitor*0x10001), uintptr(unsafe.Pointer(&r)))
+		var bounds minMax
+		sendMessage.Call(w.hwnd, wmMinMax, 0, uintptr(unsafe.Pointer(&bounds)))
+		if int(bounds.minTrack.x) != px(850, step.want) || w.frame.width != dp(w.width, step.want) {
+			t.Fatalf("wrong size on %d DPI monitor, minimum %d, layout width %d", step.monitor, bounds.minTrack.x, w.frame.width)
+		}
+		x, y := w.pointer(uintptr(px(136, step.want) | px(28, step.want)<<16))
+		if w.frame.hit(w.screen, x, y).kind != filterTab {
+			t.Fatalf("Filters missed at %d DPI", step.monitor)
+		}
+	}
+}
+
 func TestDashboardInput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "watch.json")
-	c := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+	if err := settings.Save(path, fissure.Defaults(), 125); err != nil {
+		t.Fatal(err)
+	}
+	c, scale := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
 		return feed.Snapshot{At: time.Now()}, 0, nil
 	}})
+	if scale != 125 {
+		t.Fatal("configured scale missing", scale)
+	}
 	go c.Run(t.Context())
 	s := testScreen(t)
 	s.activate(action{kind: filterTab}, c)
@@ -57,7 +87,10 @@ func TestDashboardInput(t *testing.T) {
 	s.search("Tuvul")
 	s.activate(action{cell, 1, 0, 0}, c)
 	s.search("")
-	w, err := settings.Load(path)
+	w, savedScale, err := settings.Load(path)
+	if savedScale != 125 {
+		t.Fatal("filter edit lost scale", savedScale)
+	}
 	if err != nil || !slices.Contains(w[fissure.Normal].Nodes, "SolNode232") || !slices.Contains(w[fissure.SteelPath].Missions, "Defense") || slices.Contains(w[fissure.Normal].Missions, "Defense") {
 		t.Fatal(w, err)
 	}
@@ -68,7 +101,7 @@ func TestDashboardInput(t *testing.T) {
 }
 func TestRequiemEdits(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "watch.json")
-	c := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+	c, _ := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
 		return feed.Snapshot{At: time.Now()}, 0, nil
 	}})
 	go c.Run(t.Context())
@@ -79,7 +112,7 @@ func TestRequiemEdits(t *testing.T) {
 	steel := s.moveFocus(l, normal, 1)
 	check := func(n, sp bool) {
 		t.Helper()
-		w, err := settings.Load(path)
+		w, _, err := settings.Load(path)
 		if err != nil {
 			t.Fatal(err)
 		}

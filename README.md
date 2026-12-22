@@ -21,6 +21,14 @@ The tracker uses ordinary in-process timers and immediate local notifications. I
 
 Each edit saves `%APPDATA%\VoidFissures\watchlist.json`. The versioned JSON stores separate node IDs and mission types per category. Clearing all selections is valid. A read error leaves that file intact and starts with no watches. While an error is shown, edits may only exist in memory. Quit before repairing the file or renaming it to a backup, then relaunch. A missing file restores the defaults. The native version uses the same watchlist as the original release and leaves its old WebView2 profile untouched.
 
+## App scaling
+
+Choose **Quit** from the tray before editing `%APPDATA%\VoidFissures\watchlist.json`. If the file is missing, change a filter and change it back to create it first.
+
+Set `scalePercent` at the top level. If missing, insert `"scalePercent": 125,` just below `"version": 1,`. Keep the existing `categories` and relaunch the app.
+
+Use a whole number from 75 to 200. The setting multiplies Windows display scaling on each monitor. For example, `80` on a 125% display gives 100% effective scaling. Missing or invalid values default to `100`. The app limits enlargement to keep the minimum window size on screen.
+
 ## Build and verification
 
 Use PowerShell 7.4 or newer and Go 1.27.5. Run from the project directory. Quit a running copy before replacing it. The build also recognizes Go under `.tools\go1.27.5\go\bin`.
@@ -29,7 +37,7 @@ Use PowerShell 7.4 or newer and Go 1.27.5. Run from the project directory. Quit 
 .\build.ps1
 ```
 
-This regenerates `internal/assets/bundle_gen.go` from `data`, runs Go tests and vet, then builds the Windows GUI executable. Tests exercise a hidden native window and render both screens offscreen at 100%, 125% and 150% scaling. Pass `-Output dist\review\VoidFissures.exe` for a separate build. A fresh checkout needs module downloads. With Go on PATH, these optional checks use the live feed or sample the running app.
+This regenerates `internal/assets/bundle_gen.go` from `data`, runs Go tests and vet, then builds the Windows GUI executable. Tests exercise a hidden native window and render both screens offscreen at scales from 75% to 200%. Pass `-Output dist\review\VoidFissures.exe` for a separate build. A fresh checkout needs module downloads. With Go on PATH, these optional checks use the live feed or sample the running app.
 
 ```powershell
 $env:VOIDFISSURES_LIVE = '1'

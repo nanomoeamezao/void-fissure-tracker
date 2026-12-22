@@ -20,7 +20,7 @@ const scrollGutter = 15
 
 func (p panel) more() box { return box{p.right - 103, p.top + 4, p.right - 9, p.top + 44} }
 func (p panel) cell(col int) box {
-	width := max(70, (p.width()-26)*18/100)
+	width := max(72, (p.width()-26)*18/100)
 	return p.span(p.right-scrollGutter-(3-col)*width, width)
 }
 func (p panel) limit() int { return max(0, p.count-p.capacity) }
@@ -51,7 +51,7 @@ func (s *screen) layout(width, height int) layout {
 	if s.filters {
 		columns, header, row = 2, 81, 40
 		l.search = box{width - 317, top + 1, width - 17, top + 36}
-		l.requiem = [2]box{l.search.span(132, 92), l.search.span(228, 108)}
+		l.requiem = [2]box{l.search.span(146, 92), l.search.span(242, 112)}
 		top += 52
 	}
 	for i := range columns {

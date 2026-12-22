@@ -30,6 +30,7 @@ type dashboard struct {
 	hwnd, edit, editBrush, editFont uintptr
 	arrow, hand                     uintptr
 	dpi, width, height              int
+	scalePercent                    int
 	frame                           layout
 	shown, minimized, clock         bool
 	editing, tracking               bool

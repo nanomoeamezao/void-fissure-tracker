@@ -47,12 +47,16 @@ func TestRepaintReleasesGDIObjects(t *testing.T) {
 func TestIndirectNodeLabelsFit(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true
-	p := s.layout(834, 360).panels[1]
+	l := s.layout(834, 360)
+	p := l.panels[1]
 	width := p.cell(0).left - p.left - 20
-	for _, dpi := range []int{96, 120, 144} {
+	for _, dpi := range []int{72, 78, 84, 96, 120, 144, 192} {
 		c, err := newCanvas(834, 360, dpi)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if c.widthOf("Include Requiem", medium) > l.requiem[0].left-17 || c.widthOf(modeNames[2], small) > p.cell(2).width() {
+			t.Errorf("%d dpi clips filter controls", dpi)
 		}
 		for _, row := range s.catalog[1] {
 			region, via := c.coverageLabel(row, width)
@@ -72,7 +76,7 @@ func TestExpandLinkBackground(t *testing.T) {
 	s.expanded[0] = true
 	s.rebuild()
 	l := s.layout(834, 360)
-	for _, dpi := range []int{96, 120, 144} {
+	for _, dpi := range []int{72, 96, 120, 144, 192} {
 		c, err := newCanvas(px(l.width, dpi), px(l.height, dpi), dpi)
 		if err != nil {
 			t.Fatal(err)
@@ -101,7 +105,7 @@ func TestNativePaint(t *testing.T) {
 	for i, mode := range modes {
 		s.active[i] = []fissure.Event{{Mode: mode, Node: []string{"Belenus", "Tuvul Commons", "Lu-Yan"}[i], Region: []string{"Void", "Zariman", "Veil"}[i], Tier: []string{"Neo", "Omnia", "Axi"}[i], Mission: []string{"Defense", "Void Cascade", "Survival"}[i], End: now.Add([]time.Duration{2042 * time.Second, 516 * time.Second, 3031 * time.Second}[i])}}
 	}
-	for _, dpi := range []int{96, 120, 144} {
+	for _, dpi := range []int{72, 77, 96, 120, 144, 192} {
 		for _, filters := range []bool{false, true} {
 			s.filters = filters
 			l := s.layout(1148, 553)
@@ -132,8 +136,14 @@ func TestNativePaint(t *testing.T) {
 							}
 						}
 					}
-					if (filled > 100) != (col == 0) {
+					if (filled > px(10, dpi)*px(10, dpi)) != (col == 0) {
 						t.Error("wrong Requiem check state", dpi, col, filled)
+					}
+				}
+				x, y := l.requiem[1].left+15, l.requiem[1].midY()
+				for _, edge := range []int{px(y-8, dpi), px(y+9, dpi) - 2} {
+					if pixels[edge*c.width+px(x, dpi)]&0xffffff != 0x637186 {
+						t.Errorf("%d dpi lost the unchecked Steel Path outline", dpi)
 					}
 				}
 			}

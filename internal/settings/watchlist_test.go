@@ -12,17 +12,17 @@ import (
 
 func TestMissing(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "sub", "watch.json")
-	w, err := Load(p)
-	if err != nil || !reflect.DeepEqual(w, fissure.Defaults()) {
-		t.Fatal(w, err)
+	w, scale, err := Load(p)
+	if err != nil || scale != 100 || !reflect.DeepEqual(w, fissure.Defaults()) {
+		t.Fatal(w, scale, err)
 	}
 	for k := range w {
 		w[k] = fissure.Selection{Missions: []string{}, Nodes: []string{}}
 	}
-	if err = Save(p, w); err != nil {
+	if err = Save(p, w, scale); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Load(p)
+	got, _, err := Load(p)
 	if err != nil || !reflect.DeepEqual(w, got) {
 		t.Fatal(got, err)
 	}
@@ -32,12 +32,12 @@ func TestRoundTrip(t *testing.T) {
 	w := fissure.Defaults()
 	for _, types := range [][]string{{"Defense"}, {}} {
 		w[fissure.Normal] = fissure.Selection{Missions: types, Nodes: []string{"z", "SolNode408", "SolNode408"}}
-		if err := Save(p, w); err != nil {
+		if err := Save(p, w, 125); err != nil {
 			t.Fatal(err)
 		}
-		got, err := Load(p)
-		if err != nil || !reflect.DeepEqual(got[fissure.Normal], fissure.Selection{Missions: types, Nodes: []string{"SolNode408", "z"}}) {
-			t.Fatal(got, err)
+		got, scale, err := Load(p)
+		if err != nil || scale != 125 || !reflect.DeepEqual(got[fissure.Normal], fissure.Selection{Missions: types, Nodes: []string{"SolNode408", "z"}}) {
+			t.Fatal(got, scale, err)
 		}
 	}
 }
@@ -51,9 +51,9 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 	if err := os.WriteFile(p, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
-	w, err := Load(p)
-	if err != nil {
-		t.Fatal(err)
+	w, scale, err := Load(p)
+	if err != nil || scale != 100 {
+		t.Fatal(scale, err)
 	}
 	for _, e := range []fissure.Event{{Mode: fissure.Normal, Mission: "Defense"}, {Mode: fissure.SteelPath, NodeID: "SolNode232"}} {
 		if !w.Matches(e) {
@@ -66,13 +66,31 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 	}
 }
 
+func TestScaleKeepsFilters(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "watch.json")
+	for value, want := range map[string]int{"75": 75, "87": 87, "200": 200, "0": 100, "74": 100, "201": 100, "1.5": 100, `"large"`: 100} {
+		data := `{"version":1,"scalePercent":` + value + `,"categories":{
+			"normal":{"missions":["Defense"],"nodes":[]},
+			"steelPath":{"missions":[],"nodes":[]},
+			"voidStorms":{"missions":[],"nodes":[]}
+		}}`
+		if err := os.WriteFile(p, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		w, scale, err := Load(p)
+		if err != nil || scale != want || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+			t.Errorf("scalePercent %s gave %d, watch %v, error %v", value, scale, w, err)
+		}
+	}
+}
+
 func TestInvalid(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	for _, s := range []string{"{", `{"version":1,"categories":{}}`, `{"version":2}`} {
 		if err := os.WriteFile(p, []byte(s), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Load(p); err == nil {
+		if _, _, err := Load(p); err == nil {
 			t.Fatal("accepted", s)
 		}
 		if b, _ := os.ReadFile(p); string(b) != s {
@@ -83,7 +101,7 @@ func TestInvalid(t *testing.T) {
 func TestReplace(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	w := fissure.Defaults()
-	if err := Save(p, w); err != nil {
+	if err := Save(p, w, 100); err != nil {
 		t.Fatal(err)
 	}
 	old, _ := os.ReadFile(p)
@@ -93,7 +111,7 @@ func TestReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	w[fissure.Normal] = fissure.Selection{Nodes: []string{}, Missions: []string{}}
-	err = Save(p, w)
+	err = Save(p, w, 100)
 	windows.CloseHandle(h)
 	if err == nil {
 		t.Fatal("replaced locked file")
@@ -101,7 +119,7 @@ func TestReplace(t *testing.T) {
 	if b, _ := os.ReadFile(p); !bytes.Equal(b, old) {
 		t.Fatal("lost original")
 	}
-	if err = Save(p, w); err != nil {
+	if err = Save(p, w, 100); err != nil {
 		t.Fatal(err)
 	}
 }

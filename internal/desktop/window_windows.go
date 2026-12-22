@@ -10,6 +10,8 @@ import (
 
 const dashboardClass = "VoidFissures.Dashboard"
 const (
+	minWidth          = 850
+	minHeight         = 400
 	wmSize            = 5
 	wmPaint           = 15
 	wmEraseBackground = 20
@@ -35,16 +37,38 @@ type paintStruct struct {
 type point struct{ x, y int32 }
 type minMax struct{ reserved, maxSize, maxPos, minTrack, maxTrack point }
 
-func (w *dashboard) create() error {
+func monitorWorkArea(bounds rect) rect {
+	monitor, _, _ := user32.NewProc("MonitorFromRect").Call(uintptr(unsafe.Pointer(&bounds)), 2)
+	var info struct {
+		size          uint32
+		monitor, work rect
+		flags         uint32
+	}
+	info.size = uint32(unsafe.Sizeof(info))
+	ok, _, _ := user32.NewProc("GetMonitorInfoW").Call(monitor, uintptr(unsafe.Pointer(&info)))
+	if ok == 0 {
+		return rect{0, 0, 1280, 720}
+	}
+	return info.work
+}
+
+func (w *dashboard) setDPI(dpi int, work rect) {
+	requested := (dpi*w.scalePercent + 50) / 100
+	fit := min(int(work.right-work.left)*96/minWidth, int(work.bottom-work.top)*96/minHeight)
+	w.dpi = max(1, min(requested, fit))
+}
+
+func (w *dashboard) create(scalePercent int) error {
 	var module windows.Handle
 	if err := windows.GetModuleHandleEx(2, nil, &module); err != nil {
 		return err
 	}
-	w.dpi = 96
+	w.scalePercent = scalePercent
+	systemDPI := 96
 	if getDPI := user32.NewProc("GetDpiForSystem"); getDPI.Find() == nil {
 		dpi, _, _ := getDPI.Call()
 		if dpi > 0 {
-			w.dpi = int(dpi)
+			systemDPI = int(dpi)
 		}
 	}
 	cursor := user32.NewProc("LoadCursorW")
@@ -57,11 +81,8 @@ func (w *dashboard) create() error {
 	if atom == 0 {
 		return fmt.Errorf("register dashboard: %w", err)
 	}
-	var work rect
-	user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0)
-	if work.right <= work.left || work.bottom <= work.top {
-		work = rect{0, 0, 1280, 720}
-	}
+	work := monitorWorkArea(rect{0, 0, 1, 1})
+	w.setDPI(systemDPI, work)
 	width, height := min(px(1160, w.dpi), int(work.right-work.left)), min(px(590, w.dpi), int(work.bottom-work.top))
 	x, y := (int(work.left+work.right)-width)/2, (int(work.top+work.bottom)-height)/2
 	create := user32.NewProc("CreateWindowExW")
@@ -135,15 +156,17 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	switch msg {
 	case wmMinMax:
 		bounds := *(**minMax)(unsafe.Pointer(&lp))
-		bounds.minTrack = point{int32(px(850, w.dpi)), int32(px(400, w.dpi))}
+		bounds.minTrack = point{int32(px(minWidth, w.dpi)), int32(px(minHeight, w.dpi))}
 		return 0
 	case wmDPIChanged:
-		w.dpi = int(wp & 0xffff)
 		b := *(**rect)(unsafe.Pointer(&lp))
+		work := monitorWorkArea(*b)
+		w.setDPI(int(wp&0xffff), work)
 		if w.edit != 0 {
 			w.setFont()
 		}
-		user32.NewProc("SetWindowPos").Call(hwnd, 0, uintptr(b.left), uintptr(b.top), uintptr(b.right-b.left), uintptr(b.bottom-b.top), 0x14)
+		width, height := min(b.right-b.left, work.right-work.left), min(b.bottom-b.top, work.bottom-work.top)
+		user32.NewProc("SetWindowPos").Call(hwnd, 0, uintptr(b.left), uintptr(b.top), uintptr(width), uintptr(height), 0x14)
 		w.sync()
 		return 0
 	case wmSize:
