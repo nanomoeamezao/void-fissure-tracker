@@ -15,9 +15,9 @@ var modes = [...]fissure.Mode{fissure.Normal, fissure.SteelPath, fissure.VoidSto
 var modeNames = [...]string{"Normal", "Steel Path", "Void Storms"}
 
 type filterRow struct {
-	id, name, region, text string
-	modes                  [3]bool
-	rank                   int
+	id, name, region, mission, text string
+	modes                           [3]bool
+	rank                            int
 }
 type screen struct {
 	view          tracker.View
@@ -38,7 +38,7 @@ func newScreen(catalog fissure.Catalog) *screen {
 	types := map[string][3]bool{}
 	for id, n := range catalog.Nodes {
 		available := [3]bool{!n.Railjack, !n.Railjack, n.Railjack}
-		s.catalog[1] = append(s.catalog[1], filterRow{id: id, name: n.Name, region: n.Region, modes: available})
+		s.catalog[1] = append(s.catalog[1], filterRow{id: id, name: n.Name, region: n.Region, mission: n.Mission, modes: available})
 		a := types[n.Mission]
 		for i, ok := range available {
 			a[i] = a[i] || ok
@@ -85,6 +85,17 @@ func keys(sel fissure.Selection, kind int) []string {
 func (s *screen) checked(kind int, r filterRow, col int) bool {
 	return slices.Contains(keys(s.view.Watch[modes[col]], kind), r.id)
 }
+
+func (s *screen) viaMission(r filterRow) [3]bool {
+	var covered [3]bool
+	for col, available := range r.modes {
+		if available && !s.checked(1, r, col) {
+			covered[col] = slices.Contains(s.view.Watch[modes[col]].Missions, r.mission)
+		}
+	}
+	return covered
+}
+
 func (s *screen) rebuild() {
 	for kind, list := range s.catalog {
 		rows := s.rows[kind][:0]
@@ -186,11 +197,14 @@ func emptyLabel(v tracker.View) string {
 func warnings(v tracker.View) []string {
 	var lines []string
 	if v.FeedError != "" {
-		line := "Refresh failed"
-		if !v.LastSuccess.IsZero() {
-			line += " · Last updated " + v.LastSuccess.Local().Format(time.TimeOnly)
+		line := v.FeedError
+		if !v.Paused {
+			line += " Retrying automatically."
 		}
-		lines = append(lines, line+" · "+v.FeedError)
+		if !v.LastSuccess.IsZero() {
+			line = "Last updated " + v.LastSuccess.Local().Format(time.TimeOnly) + " · " + line
+		}
+		lines = append(lines, line)
 	}
 	if v.SettingsError != "" {
 		lines = append(lines, "Watchlist changes are in memory only. "+v.SettingsError)

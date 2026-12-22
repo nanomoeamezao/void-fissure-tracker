@@ -3,6 +3,7 @@ package tracker
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -58,6 +59,26 @@ func TestInterval(t *testing.T) {
 		}
 	})
 }
+func TestRefreshErrors(t *testing.T) {
+	for _, test := range []struct {
+		err  error
+		want string
+	}{
+		{&url.Error{Op: "Get", URL: feed.URL, Err: context.DeadlineExceeded}, "Refresh timed out."},
+		{&url.Error{Op: "Get", URL: feed.URL, Err: errors.New("connection refused")}, "Cannot reach Warframe."},
+		{errors.New("invalid data from " + feed.URL), "Could not refresh mission data."},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			c := launch(t, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+				return feed.Snapshot{}, 0, test.err
+			}})
+			if got := c.View().FeedError; got != test.want {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestRecovery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := 0

@@ -16,16 +16,18 @@ type panel struct {
 	body, rowHeight, count, capacity int
 }
 
+const scrollGutter = 15
+
 func (p panel) more() box { return box{p.right - 103, p.top + 4, p.right - 9, p.top + 44} }
 func (p panel) cell(col int) box {
 	width := max(70, (p.width()-26)*18/100)
-	return p.span(p.right-11-(3-col)*width, width)
+	return p.span(p.right-scrollGutter-(3-col)*width, width)
 }
 func (p panel) limit() int { return max(0, p.count-p.capacity) }
-func (p panel) track() box { return box{p.right - 11, p.body + 2, p.right - 1, p.bottom - 2} }
+func (p panel) track() box { return box{p.right - scrollGutter, p.body + 2, p.right - 1, p.bottom - 2} }
 func (p panel) thumb(offset int) box {
 	r := p.track()
-	height := min(r.height(), max(22, r.height()*p.capacity/max(1, p.count)))
+	height := min(r.height(), max(28, r.height()*p.capacity/max(1, p.count)))
 	return r.band(r.top+(r.height()-height)*offset/max(1, p.limit()), height)
 }
 
@@ -40,8 +42,8 @@ type layout struct {
 
 func (s *screen) layout(width, height int) layout {
 	l := layout{width: width, height: height, warnings: warnings(s.view)}
-	l.tabs = [2]box{{width - 173, 19, width - 92, 51}, {width - 89, 19, width - 24, 51}}
-	top := 86
+	l.tabs = [2]box{{20, 12, 101, 44}, {104, 12, 169, 44}}
+	top := l.tabs[0].bottom + 12
 	if n := len(l.warnings); n > 0 {
 		top += n*22 + 12
 	}

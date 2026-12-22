@@ -44,6 +44,26 @@ func TestRepaintReleasesGDIObjects(t *testing.T) {
 	}
 }
 
+func TestIndirectNodeLabelsFit(t *testing.T) {
+	s := testScreen(t)
+	s.filters = true
+	p := s.layout(834, 360).panels[1]
+	width := p.cell(0).left - p.left - 20
+	for _, dpi := range []int{96, 120, 144} {
+		c, err := newCanvas(834, 360, dpi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range s.catalog[1] {
+			region, via := c.coverageLabel(row, width)
+			if c.widthOf(via, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
+				t.Errorf("%d dpi clips %s %s / %s", dpi, row.name, region, via)
+			}
+		}
+		c.close()
+	}
+}
+
 func TestNativePaint(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

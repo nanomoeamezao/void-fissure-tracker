@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,6 +49,57 @@ func TestFilterCatalog(t *testing.T) {
 	s.search("no such planet")
 	if len(s.rows[0])+len(s.rows[1]) != 0 {
 		t.Fatal("unrelated matches")
+	}
+}
+
+func TestNodeCoverage(t *testing.T) {
+	s := testScreen(t)
+	s.search("tuvul")
+	row := s.rows[1][0]
+	if row.mission != "Void Cascade" || s.viaMission(row) != [3]bool{true, true, false} {
+		t.Fatal("missing coverage", row, s.viaMission(row))
+	}
+	w, ok := s.toggle(action{cell, 1, 0, 0})
+	if !ok {
+		t.Fatal("cannot watch an indirectly covered node")
+	}
+	s.update(tracker.View{Watch: w})
+	if !s.checked(1, row, 0) || s.viaMission(row) != [3]bool{false, true, false} {
+		t.Fatal("direct selection should take precedence only on Normal")
+	}
+	s.search("void cascade")
+	w, _ = s.toggle(action{cell, 0, 0, 1})
+	s.update(tracker.View{Watch: w})
+	if !s.checked(1, row, 0) || s.viaMission(row) != [3]bool{} {
+		t.Fatal("removing the type changed the direct selection or left stale coverage")
+	}
+	s.search("tuvul")
+	w, _ = s.toggle(action{cell, 1, 0, 0})
+	s.update(tracker.View{Watch: w})
+	if s.checked(1, row, 0) || s.viaMission(row) != [3]bool{true, false, false} {
+		t.Fatal("removing the direct watch should reveal the remaining type")
+	}
+	s.search("")
+	if len(s.rows[1]) != 7 {
+		t.Fatal("implicit matches expanded the saved node list")
+	}
+}
+
+func TestStormCoverage(t *testing.T) {
+	s := testScreen(t)
+	s.search("survival")
+	for col := range modes {
+		w, ok := s.toggle(action{cell, 0, 0, col})
+		if !ok {
+			t.Fatal("survival missing", col)
+		}
+		s.update(tracker.View{Watch: w})
+	}
+	s.search("Fenton")
+	w, _ := s.toggle(action{cell, 1, 0, 2})
+	s.update(tracker.View{Watch: w})
+	if got := s.viaMission(s.rows[1][0]); got != [3]bool{false, false, true} {
+		t.Fatal("wrong Storm coverage", got)
 	}
 }
 
@@ -122,6 +174,21 @@ func TestActiveColumns(t *testing.T) {
 		}
 	}
 }
+func TestRefreshWarning(t *testing.T) {
+	v := tracker.View{FeedError: "Refresh timed out.", LastSuccess: time.Date(2026, 12, 22, 14, 23, 1, 0, time.Local)}
+	if got := warnings(v); !slices.Equal(got, []string{"Last updated 14:23:01 · Refresh timed out. Retrying automatically."}) {
+		t.Fatal(got)
+	}
+	v.Paused = true
+	if strings.Contains(warnings(v)[0], "Retrying") {
+		t.Fatal("retry promised while paused")
+	}
+	v.FeedError = ""
+	if len(warnings(v)) != 0 {
+		t.Fatal("stale warning")
+	}
+}
+
 func TestNativeWarnings(t *testing.T) {
 	for _, test := range []struct {
 		v    tracker.View

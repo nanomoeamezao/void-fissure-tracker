@@ -30,6 +30,40 @@ func TestPanelLayout(t *testing.T) {
 		}
 	}
 }
+func TestCompactDashboard(t *testing.T) {
+	s := testScreen(t)
+	l := s.layout(1148, 553)
+	if l.panels[0].capacity < 6 || l.tabs[0].bottom >= l.panels[0].top {
+		t.Fatal("expected room for six active rows", l)
+	}
+	s.filters = true
+	s.expanded[1] = true
+	s.rebuild()
+	l = s.layout(1148, 553)
+	if l.panels[1].capacity < 8 {
+		t.Fatal("expected room for eight filter rows", l.panels[1])
+	}
+	s.view.FeedError = "Refresh timed out."
+	s.view.SettingsError = "file"
+	s.view.NotificationError = "notification"
+	for _, width := range []int{834, 1148} {
+		l = s.layout(width, 360)
+		p := l.panels[1]
+		if l.tabs[0].bottom >= l.search.top || l.search.bottom >= p.top || p.bottom > l.height {
+			t.Fatal("controls overlap with warnings", l)
+		}
+		if p.track().width() < 14 || p.cell(2).right > p.track().left {
+			t.Fatal("scrollbar too narrow or covering a cell", p.track(), p.cell(2))
+		}
+		for _, offset := range []int{0, p.limit()} {
+			b := p.thumb(offset)
+			if b.height() < 28 || b.top < p.track().top || b.bottom > p.track().bottom || l.hit(s, b.midX(), b.midY()).kind != scrollBar {
+				t.Fatal("unusable thumb", b)
+			}
+		}
+	}
+}
+
 func TestRequiemControls(t *testing.T) {
 	s := testScreen(t)
 	isRequiem := func(a action) bool { return a.kind == requiemToggle }

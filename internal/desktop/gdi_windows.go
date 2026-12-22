@@ -34,7 +34,6 @@ const (
 	medium
 	bold
 	heading
-	title
 	mono
 )
 
@@ -42,7 +41,7 @@ type canvas struct {
 	dc, bitmap, oldBitmap, oldFont, brush uintptr
 	bits                                  unsafe.Pointer
 	width, height, dpi                    int
-	fonts                                 [7]uintptr
+	fonts                                 [6]uintptr
 }
 
 func px(n, dpi int) int { return (n*dpi + 48) / 96 }
@@ -52,8 +51,8 @@ func (c *canvas) scale(b box) rect {
 }
 func rgb(hex uint32) uintptr { return uintptr(hex&0xff00 | (hex&255)<<16 | hex>>16) }
 func fontFor(f face, dpi int) uintptr {
-	size := [...]int{13, 12, 13, 14, 15, 19, 14}[f]
-	weight := [...]int{400, 400, 600, 600, 600, 600, 600}[f]
+	size := [...]int{13, 12, 13, 14, 15, 14}[f]
+	weight := [...]int{400, 400, 600, 600, 600, 600}[f]
 	family := "Segoe UI"
 	if f == mono {
 		family = "Consolas"

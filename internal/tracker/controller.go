@@ -3,6 +3,7 @@ package tracker
 import (
 	"context"
 	"errors"
+	"net"
 	"sync"
 	"time"
 	"voidfissures/internal/feed"
@@ -136,6 +137,16 @@ func (s *session) send(events []fissure.Event) {
 		}
 	}
 }
+func refreshFailure(err error) string {
+	if network, ok := errors.AsType[net.Error](err); ok {
+		if network.Timeout() {
+			return "Refresh timed out."
+		}
+		return "Cannot reach Warframe."
+	}
+	return "Could not refresh mission data."
+}
+
 func (s *session) receive(r result) {
 	if r.generation != s.generation || !s.c.power.active(r.generation, s.ctx) {
 		return
@@ -148,7 +159,7 @@ func (s *session) receive(r result) {
 	s.view.Loading = false
 	delay := time.Minute
 	if r.err != nil {
-		s.view.FeedError = r.err.Error()
+		s.view.FeedError = refreshFailure(r.err)
 		delay <<= min(s.failures, 3)
 		s.failures++
 	} else {
