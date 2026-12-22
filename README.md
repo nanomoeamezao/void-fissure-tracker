@@ -11,7 +11,8 @@ Launch `dist\VoidFissures.exe` on Windows 10 or 11 x64. The Go executable includ
 - **Ctrl+F** focuses search. **Ctrl+Tab** switches screens. Use Tab or Shift+Tab to move between controls and Space to toggle a checkbox. Scroll over a column or drag its scrollbar to browse more rows.
 - Alchemy, Disruption, Void Cascade, Belenus, Ani and Mot start enabled on both Normal and Steel Path. Void Storms starts with Luckless Expanse, Enkidu Ice Drifts, Fenton's Field and Lu-Yan. Defense starts off. Some catalog entries may never appear as fissures.
 - The first successful scan is silent. New matching event IDs produce one Windows notification each, including events that match two rules. Editing filters never replays alerts. Windows notification preferences and Do Not Disturb apply.
-- Right-click the tray icon for **Open**, **Start with Windows** or **Quit**. Optional startup registers the executable with `--startup` under the current user's Run key. It opens in the tray at sign-in. Disable it before moving the file or removing the app.
+- Right-click the tray icon for **Open**, **Always on top**, **Start with Windows** or **Quit**. **Always on top** keeps the dashboard above ordinary windows. It stays checked when you hide and reopen the dashboard and resets when you quit.
+- **Start with Windows** registers the executable with `--startup` under the current user's Run key. It opens in the tray at sign-in. Disable it before moving the file or removing the app.
 
 ## Data and sleep
 

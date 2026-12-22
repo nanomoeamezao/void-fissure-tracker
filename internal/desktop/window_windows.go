@@ -10,7 +10,7 @@ import (
 
 const dashboardClass = "VoidFissures.Dashboard"
 const (
-	minWidth          = 850
+	minWidth          = 736
 	minHeight         = 400
 	wmSize            = 5
 	wmPaint           = 15
@@ -36,6 +36,13 @@ type paintStruct struct {
 }
 type point struct{ x, y int32 }
 type minMax struct{ reserved, maxSize, maxPos, minTrack, maxTrack point }
+
+func isTopmost(hwnd uintptr) bool {
+	const gwlExStyle = ^uintptr(19)
+	const wsExTopmost = 0x8
+	style, _, _ := user32.NewProc("GetWindowLongW").Call(hwnd, gwlExStyle)
+	return style&wsExTopmost != 0
+}
 
 func monitorWorkArea(bounds rect) rect {
 	monitor, _, _ := user32.NewProc("MonitorFromRect").Call(uintptr(unsafe.Pointer(&bounds)), 2)
@@ -83,7 +90,7 @@ func (w *dashboard) create(scalePercent int) error {
 	}
 	work := monitorWorkArea(rect{0, 0, 1, 1})
 	w.setDPI(systemDPI, work)
-	width, height := min(px(1160, w.dpi), int(work.right-work.left)), min(px(590, w.dpi), int(work.bottom-work.top))
+	width, height := min(px(864, w.dpi), int(work.right-work.left)), min(px(590, w.dpi), int(work.bottom-work.top))
 	x, y := (int(work.left+work.right)-width)/2, (int(work.top+work.bottom)-height)/2
 	create := user32.NewProc("CreateWindowExW")
 	title := windows.StringToUTF16Ptr("Void Fissures")
@@ -183,6 +190,18 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case showDashboard:
 		w.open()
+		return 0
+	case toggleDashboardTopmost:
+		const hwndTopmost, hwndNotTopmost = ^uintptr(0), ^uintptr(1)
+		const swpNoActivate, swpNoMove, swpNoSize = 0x10, 2, 1
+		after := hwndTopmost
+		if isTopmost(hwnd) {
+			after = hwndNotTopmost
+		}
+		ok, _, err := user32.NewProc("SetWindowPos").Call(hwnd, after, 0, 0, 0, 0, swpNoActivate|swpNoMove|swpNoSize)
+		if ok == 0 {
+			windows.MessageBox(windows.HWND(hwnd), windows.StringToUTF16Ptr(err.Error()), windows.StringToUTF16Ptr("Always on top"), windows.MB_OK|windows.MB_ICONERROR)
+		}
 		return 0
 	case viewChanged:
 		if w.shown {

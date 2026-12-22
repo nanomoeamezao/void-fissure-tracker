@@ -33,6 +33,7 @@ const (
 	exitApp       = 3
 	openMenu      = 4
 	restoreIcon   = 5
+	toggleTopmost = 6
 )
 
 type windowClass struct {
@@ -66,7 +67,7 @@ type iconData struct {
 	balloon             uintptr
 }
 type tray struct {
-	window              uintptr
+	window, dashboard   uintptr
 	icon                iconData
 	created             uint32
 	exe                 string
@@ -167,30 +168,46 @@ func (t *tray) ensureRegistered() {
 		}
 	}
 }
-func (t *tray) menu() {
+func (t *tray) createMenu(startup bool) uintptr {
 	menu, _, _ := user32.NewProc("CreatePopupMenu").Call()
+	if menu == 0 {
+		return 0
+	}
+	add := func(id uintptr, label string, checked bool) {
+		flags := uintptr(0)
+		if checked {
+			flags = 8
+		}
+		user32.NewProc("AppendMenuW").Call(menu, flags, id, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(label))))
+	}
+	add(openWindow, "Open", false)
+	add(toggleTopmost, "Always on top", isTopmost(t.dashboard))
+	add(toggleStartup, "Start with Windows", startup)
+	add(exitApp, "Quit", false)
+	return menu
+}
+func (t *tray) menu() {
+	startup := startsAtLogin(t.exe)
+	menu := t.createMenu(startup)
 	if menu == 0 {
 		return
 	}
 	defer user32.NewProc("DestroyMenu").Call(menu)
-	enabled := startsAtLogin(t.exe)
-	for i, label := range []string{"Open", "Start with Windows", "Quit"} {
-		flags := uintptr(0)
-		if i+1 == toggleStartup && enabled {
-			flags = 8
-		}
-		user32.NewProc("AppendMenuW").Call(menu, flags, uintptr(i+1), uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(label))))
-	}
 	var pt struct{ x, y int32 }
 	user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&pt)))
 	user32.NewProc("SetForegroundWindow").Call(t.window)
 	cmd, _, _ := user32.NewProc("TrackPopupMenu").Call(menu, 0x102, uintptr(pt.x), uintptr(pt.y), 0, t.window, 0)
 	post.Call(t.window, 0, 0, 0)
+	t.menuCommand(cmd, startup)
+}
+func (t *tray) menuCommand(cmd uintptr, startup bool) {
 	switch cmd {
 	case openWindow:
 		go t.open()
+	case toggleTopmost:
+		post.Call(t.dashboard, toggleDashboardTopmost, 0, 0)
 	case toggleStartup:
-		if err := setStartup(t.exe, !enabled); err != nil {
+		if err := setStartup(t.exe, !startup); err != nil {
 			windows.MessageBox(windows.HWND(t.window), windows.StringToUTF16Ptr(err.Error()), windows.StringToUTF16Ptr("Start with Windows"), windows.MB_OK|windows.MB_ICONERROR)
 		}
 	case exitApp:

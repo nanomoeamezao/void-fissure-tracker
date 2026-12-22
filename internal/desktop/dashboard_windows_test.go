@@ -30,6 +30,11 @@ func TestHiddenWindow(t *testing.T) {
 	if visible != 0 || w.clock || w.edit == 0 || w.width == 0 {
 		t.Fatal("hidden startup created visible UI or clock", w.hwnd, w.edit, w.width)
 	}
+	var bounds rect
+	user32.NewProc("GetWindowRect").Call(w.hwnd, uintptr(unsafe.Pointer(&bounds)))
+	if int(bounds.right-bounds.left) > px(864, w.dpi) {
+		t.Fatal("dashboard opens wider than 864 logical pixels", bounds)
+	}
 	w.filters = true
 	user32.NewProc("SetWindowTextW").Call(w.edit, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr("Fenton’s"))))
 	if len(w.rows[1]) != 1 || w.rows[1][0].id != "CrewBattleNode531" {
@@ -39,6 +44,49 @@ func TestHiddenWindow(t *testing.T) {
 	alive, _, _ := user32.NewProc("IsWindow").Call(w.hwnd)
 	if alive == 0 || w.shown {
 		t.Fatal("close must hide to tray")
+	}
+}
+
+func TestTrayAlwaysOnTop(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	w := &dashboard{screen: testScreen(t)}
+	if err := w.create(100); err != nil {
+		t.Fatal(err)
+	}
+	defer w.destroy()
+	tr := tray{dashboard: w.hwnd}
+	bounds := func() rect {
+		var r rect
+		user32.NewProc("GetWindowRect").Call(w.hwnd, uintptr(unsafe.Pointer(&r)))
+		return r
+	}
+	original := bounds()
+	for i, want := range []bool{false, true, false} {
+		if i > 0 {
+			go func() {
+				tr.menuCommand(toggleTopmost, true)
+				post.Call(w.hwnd, stopDashboard, 0, 0)
+			}()
+			if err := w.loop(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		menu := tr.createMenu(true)
+		var label [32]uint16
+		user32.NewProc("GetMenuStringW").Call(menu, toggleTopmost, uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)), 0)
+		state := user32.NewProc("GetMenuState")
+		pin, _, _ := state.Call(menu, toggleTopmost, 0)
+		startup, _, _ := state.Call(menu, toggleStartup, 0)
+		user32.NewProc("DestroyMenu").Call(menu)
+		if windows.UTF16ToString(label[:]) != "Always on top" || (pin&8 != 0) != want || startup&8 == 0 {
+			t.Fatalf("incorrect tray menu, want always on top %t and startup checked", want)
+		}
+		style, _, _ := user32.NewProc("GetWindowLongW").Call(w.hwnd, ^uintptr(19))
+		visible, _, _ := user32.NewProc("IsWindowVisible").Call(w.hwnd)
+		if (style&8 != 0) != want || visible != 0 || bounds() != original {
+			t.Fatalf("expected hidden, unmoved dashboard with topmost %t, style %#x", want, style)
+		}
 	}
 }
 
@@ -56,7 +104,7 @@ func TestScaledDashboard(t *testing.T) {
 		sendMessage.Call(w.hwnd, wmDPIChanged, uintptr(step.monitor*0x10001), uintptr(unsafe.Pointer(&r)))
 		var bounds minMax
 		sendMessage.Call(w.hwnd, wmMinMax, 0, uintptr(unsafe.Pointer(&bounds)))
-		if int(bounds.minTrack.x) != px(850, step.want) || w.frame.width != dp(w.width, step.want) {
+		if int(bounds.minTrack.x) != px(736, step.want) || w.frame.width != dp(w.width, step.want) {
 			t.Fatalf("wrong size on %d DPI monitor, minimum %d, layout width %d", step.monitor, bounds.minTrack.x, w.frame.width)
 		}
 		x, y := w.pointer(uintptr(px(136, step.want) | px(28, step.want)<<16))

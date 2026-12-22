@@ -47,20 +47,31 @@ func TestRepaintReleasesGDIObjects(t *testing.T) {
 func TestIndirectNodeLabelsFit(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true
-	l := s.layout(834, 360)
-	p := l.panels[1]
+	l := s.layout(850, 360)
+	narrow := s.layout(708, 360)
+	p := narrow.panels[1]
 	width := p.cell(0).left - p.left - 20
 	for _, dpi := range []int{72, 78, 84, 96, 120, 144, 192} {
 		c, err := newCanvas(834, 360, dpi)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.widthOf("Include Requiem", medium) > l.requiem[0].left-17 || c.widthOf(modeNames[2], small) > p.cell(2).width() {
+		if c.widthOf("Include Requiem", medium) > l.requiem[0].left-17 || c.widthOf(modeNames[2], small) > l.panels[1].cell(2).width() {
 			t.Errorf("%d dpi clips filter controls", dpi)
+		}
+		for _, label := range []string{"Normal", "Steel", "Path", "Void", "Storms"} {
+			if c.widthOf(label, small) > p.cell(0).width() {
+				t.Errorf("%d dpi clips narrow header %s", dpi, label)
+			}
+		}
+		for _, row := range s.catalog[0] {
+			if c.widthOf(row.name, regular) > width {
+				t.Errorf("%d dpi clips mission %s", dpi, row.name)
+			}
 		}
 		for _, row := range s.catalog[1] {
 			region, via := c.coverageLabel(row, width)
-			if c.widthOf(via, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
+			if c.widthOf(row.name, regular) > width || c.widthOf(via, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
 				t.Errorf("%d dpi clips %s %s / %s", dpi, row.name, region, via)
 			}
 		}
@@ -105,11 +116,12 @@ func TestNativePaint(t *testing.T) {
 	for i, mode := range modes {
 		s.active[i] = []fissure.Event{{Mode: mode, Node: []string{"Belenus", "Tuvul Commons", "Lu-Yan"}[i], Region: []string{"Void", "Zariman", "Veil"}[i], Tier: []string{"Neo", "Omnia", "Axi"}[i], Mission: []string{"Defense", "Void Cascade", "Survival"}[i], End: now.Add([]time.Duration{2042 * time.Second, 516 * time.Second, 3031 * time.Second}[i])}}
 	}
-	for _, dpi := range []int{72, 77, 96, 120, 144, 192} {
+	for _, size := range []struct{ width, dpi int }{{708, 72}, {850, 77}, {708, 96}, {850, 120}, {1148, 144}, {708, 192}} {
+		dpi := size.dpi
 		for _, filters := range []bool{false, true} {
 			s.filters = filters
-			l := s.layout(1148, 553)
-			c, err := newCanvas(px(1148, dpi), px(553, dpi), dpi)
+			l := s.layout(size.width, 553)
+			c, err := newCanvas(px(l.width, dpi), px(l.height, dpi), dpi)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -13,15 +13,18 @@ func (r box) span(x, w int) box      { return box{x, r.top, x + w, r.bottom} }
 
 type panel struct {
 	box
-	body, rowHeight, count, capacity int
+	body, rowHeight, count, capacity, modeWidth int
 }
 
-const scrollGutter = 15
+const (
+	scrollGutter     = 15
+	filterLabelWidth = 164
+	wideModeWidth    = 72
+)
 
 func (p panel) more() box { return box{p.right - 103, p.top + 4, p.right - 9, p.top + 44} }
 func (p panel) cell(col int) box {
-	width := max(72, (p.width()-26)*18/100)
-	return p.span(p.right-scrollGutter-(3-col)*width, width)
+	return p.span(p.right-scrollGutter-(3-col)*p.modeWidth, p.modeWidth)
 }
 func (p panel) limit() int { return max(0, p.count-p.capacity) }
 func (p panel) track() box { return box{p.right - scrollGutter, p.body + 2, p.right - 1, p.bottom - 2} }
@@ -48,8 +51,15 @@ func (s *screen) layout(width, height int) layout {
 		top += n*22 + 12
 	}
 	columns, header, row := 3, 48, 72
+	modeWidth := 0
 	if s.filters {
 		columns, header, row = 2, 81, 40
+		panelWidth := (width-18)/columns - 14
+		modeWidth = max(wideModeWidth, (panelWidth-26)*18/100)
+		if available := panelWidth - scrollGutter - filterLabelWidth; available < 3*wideModeWidth {
+			modeWidth = available / 3
+			header += 9
+		}
 		l.search = box{width - 317, top + 1, width - 17, top + 36}
 		l.requiem = [2]box{l.search.span(146, 92), l.search.span(242, 112)}
 		top += 52
@@ -67,7 +77,7 @@ func (s *screen) layout(width, height int) layout {
 		if count == 0 {
 			bottom = body + 76
 		}
-		p := panel{box{left, top, right, bottom}, body, row, count, n}
+		p := panel{box{left, top, right, bottom}, body, row, count, n, modeWidth}
 		s.offset[i] = min(s.offset[i], p.limit())
 		l.panels = append(l.panels, p)
 	}

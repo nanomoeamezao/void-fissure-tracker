@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"voidfissures/internal/fissure"
@@ -103,11 +104,17 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 				}
 				c.text(b, label, small, ink, right)
 			}
-			header := inside.band(p.top+48, 33)
+			header := inside.band(p.top+48, p.body-p.top-48)
 			c.fill(header, 0x171e29, 0)
 			c.text(header.span(p.left+16, p.cell(0).left-p.left-18), [2]string{"Mission type", "Node"}[i], small, muted, left)
 			for col, m := range modeNames {
-				c.text(p.cell(col).band(header.top, 33), m, small, accents[col], center)
+				cell := p.cell(col).band(header.top, header.height())
+				if first, second, split := strings.Cut(m, " "); split && p.modeWidth < wideModeWidth {
+					c.text(cell.band(cell.midY()-16, 16), first, small, accents[col], center)
+					c.text(cell.band(cell.midY(), 16), second, small, accents[col], center)
+				} else {
+					c.text(cell, m, small, accents[col], center)
+				}
 			}
 			c.fill(header.band(p.body-1, 1), border, 0)
 		}
@@ -224,21 +231,23 @@ func (c *canvas) mission(r box, e fissure.Event, now time.Time) {
 	}
 	c.fill(clock, bg, 5)
 	c.text(clock, value, mono, ink, center)
-	name := r.span(r.left+15, clock.left-r.left-21)
-	region := ""
-	if e.Region != "" {
-		region = "(" + e.Region + ")"
-	}
-	if region != "" && c.widthOf(e.Node, bold)+c.widthOf(region, small)+6 > name.width() {
-		c.label(name.band(r.top+6, 37), e.Node, region, bold)
-	} else {
-		c.label(name.band(r.top+12, 22), e.Node, region, bold)
-	}
+	content := r.span(r.left+15, r.width()-30)
+	name := content.span(content.left, clock.left-content.left-6)
 	line := name.band(r.top+39, 22)
-	if name.width() < 200 {
-		line.top += 4
-		line.bottom += 4
-		line.right = r.right - 15
+	if r.width() < 320 {
+		c.text(content.band(r.top+5, 19), e.Node, bold, foreground, left)
+		c.text(name.band(r.midY()-9, 18), e.Region, small, muted, left)
+		line = content.band(r.bottom-25, 20)
+	} else {
+		region := ""
+		if e.Region != "" {
+			region = "(" + e.Region + ")"
+		}
+		if region != "" && c.widthOf(e.Node, bold)+c.widthOf(region, small)+6 > name.width() {
+			c.label(name.band(r.top+6, 37), e.Node, region, bold)
+		} else {
+			c.label(name.band(r.top+12, 22), e.Node, region, bold)
+		}
 	}
 	color, ok := tierColors[e.Tier]
 	if !ok {

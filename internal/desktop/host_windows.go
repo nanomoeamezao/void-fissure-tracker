@@ -73,7 +73,7 @@ func Run(startHidden bool) error {
 	hwnd := w.hwnd
 	noticeErr = setupNotifications()
 	ctrl.NotificationSetup(noticeErr)
-	t := tray{power: ctrl.Power,
+	t := tray{dashboard: hwnd, power: ctrl.Power,
 		open: func() { post.Call(hwnd, showDashboard, 0, 0) },
 		quit: func() { post.Call(hwnd, stopDashboard, 0, 0) },
 		done: make(chan struct{}),

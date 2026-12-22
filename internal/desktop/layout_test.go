@@ -11,7 +11,7 @@ import (
 func TestPanelLayout(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true
-	for _, size := range [][2]int{{840, 375}, {1148, 553}, {1400, 800}} {
+	for _, size := range [][2]int{{708, 360}, {840, 375}, {1148, 553}, {1400, 800}} {
 		l := s.layout(size[0], size[1])
 		if l.panels[0].right >= l.panels[1].left || l.panels[1].right > size[0] || l.panels[1].top <= l.search.bottom {
 			t.Fatal(l)
@@ -32,21 +32,21 @@ func TestPanelLayout(t *testing.T) {
 }
 func TestCompactDashboard(t *testing.T) {
 	s := testScreen(t)
-	l := s.layout(1148, 553)
+	l := s.layout(850, 553)
 	if l.panels[0].capacity < 6 || l.tabs[0].bottom >= l.panels[0].top {
 		t.Fatal("expected room for six active rows", l)
 	}
 	s.filters = true
 	s.expanded[1] = true
 	s.rebuild()
-	l = s.layout(1148, 553)
+	l = s.layout(850, 553)
 	if l.panels[1].capacity < 8 {
 		t.Fatal("expected room for eight filter rows", l.panels[1])
 	}
 	s.view.FeedError = "Refresh timed out."
 	s.view.SettingsError = "file"
 	s.view.NotificationError = "notification"
-	for _, width := range []int{834, 1148} {
+	for _, width := range []int{708, 834, 1148} {
 		l = s.layout(width, 360)
 		p := l.panels[1]
 		if l.tabs[0].bottom >= l.search.top || l.search.bottom >= p.top || p.bottom > l.height {
@@ -74,7 +74,7 @@ func TestRequiemControls(t *testing.T) {
 	s.expanded[0] = true
 	for _, query := range []string{"", "tuvul", "no matches"} {
 		s.search(query)
-		for _, size := range [][2]int{{834, 360}, {1148, 553}, {1400, 800}} {
+		for _, size := range [][2]int{{708, 360}, {834, 360}, {1148, 553}, {1400, 800}} {
 			l := s.layout(size[0], size[1])
 			if l.requiem[0].right > l.requiem[1].left || l.requiem[1].right > l.search.left {
 				t.Fatal("overlapping controls", l)
@@ -98,7 +98,7 @@ func TestVirtualRows(t *testing.T) {
 	s.filters = true
 	s.expanded[1] = true
 	s.rebuild()
-	l := s.layout(1148, 553)
+	l := s.layout(708, 553)
 	p := l.panels[1]
 	if p.count < 200 || p.capacity < 7 || p.capacity > 11 {
 		t.Fatal(p)
@@ -120,7 +120,7 @@ func TestVirtualRows(t *testing.T) {
 		t.Fatal("scroll thumb unreachable")
 	}
 	s.search("fenton")
-	l = s.layout(1148, 553)
+	l = s.layout(708, 553)
 	if s.offset[1] != 0 || l.panels[1].count != 1 || l.hit(s, p.right-45, p.top+15).kind == expandList {
 		t.Fatal("old geometry after search")
 	}

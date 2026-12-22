@@ -10,10 +10,11 @@ import (
 )
 
 const (
-	showDashboard = 0x8003
-	stopDashboard = 0x8004
-	viewChanged   = 0x8005
-	clockTimer    = 2
+	showDashboard          = 0x8003
+	stopDashboard          = 0x8004
+	viewChanged            = 0x8005
+	toggleDashboardTopmost = 0x8006
+	clockTimer             = 2
 )
 
 var (
