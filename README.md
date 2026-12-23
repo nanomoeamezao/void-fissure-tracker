@@ -54,9 +54,11 @@ To see more rows, scroll over a column or drag its scrollbar.
 
 The tracker keeps running when you close the window. To reopen **Active**, click the tray icon or run the executable again.
 
-Right-click the tray icon for **Open**, **Always on top**, **Start with Windows** or **Quit**.
+Right-click the tray icon for **Open**, **Notifications**, **Always on top**, **Start with Windows** or **Quit**.
 
-**Always on top** keeps the dashboard above ordinary windows. It defaults to off. The tracker saves your choice as `alwaysOnTop` in `watchlist.json` and restores it at launch.
+**Notifications** is checked by default. Uncheck it to mute Windows alerts while **Active** keeps updating. Turning alerts back on skips matches you missed while muted. The tracker saves this choice as `notificationsEnabled` in `config.json`.
+
+**Always on top** keeps the dashboard above ordinary windows. It defaults to off. The tracker saves your choice as `alwaysOnTop` in `config.json` and restores it at launch.
 
 **Start with Windows** opens the tracker in the tray at sign-in. It registers the executable with `--startup` under the current user's Run key. Before you move the executable or remove the app, disable **Start with Windows**.
 
@@ -66,11 +68,11 @@ The app requests the [PC worldstate](https://api.warframe.com/cdn/worldState.php
 
 The tracker uses ordinary in-process timers and immediate local notifications. It creates no wake task, wake timer or sleep prevention request. Suspend cancels tracking. Automatic resume alone leaves tracking paused. Interactive resume, unlock or opening the app after sleep starts a fresh silent scan. See the [native resource check](docs/native-resources.md) for measurements and verification limits.
 
-Each edit saves `%APPDATA%\VoidFissures\watchlist.json`. The versioned JSON stores separate node IDs and mission types per category. Clearing all selections is valid. A read error leaves that file intact and starts with no watches. While an error is shown, edits may only exist in memory. Quit before repairing the file or renaming it to a backup, then relaunch. A missing file restores the defaults. The native version uses the same watchlist as the original release and leaves its old WebView2 profile untouched.
+Each edit saves `%APPDATA%\VoidFissures\config.json`. The versioned JSON stores separate node IDs and mission types per category. Clearing all selections is valid. A read error leaves that file intact and starts with no watches. While an error is shown, edits may only exist in memory. Quit before repairing the file or renaming it to a backup, then relaunch. A missing file restores the defaults.
 
 ## App scaling
 
-At startup, the app creates `%APPDATA%\VoidFissures\watchlist.json` if needed and adds `"scalePercent": 100` to watchlists missing that setting. Existing values stay unchanged.
+At startup, the app creates `config.json` if needed and adds `"scalePercent": 100` if that setting is missing. Existing values stay unchanged.
 
 To change the scale, choose **Quit** from the tray, edit `scalePercent` in the file and relaunch the app.
 

@@ -47,11 +47,11 @@ func TestHiddenWindow(t *testing.T) {
 	}
 }
 
-func TestTrayAlwaysOnTop(t *testing.T) {
+func TestTrayPreferences(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	path := filepath.Join(t.TempDir(), "watchlist.json")
-	data := `{"version":1,"scalePercent":110,"categories":{
+	path := filepath.Join(t.TempDir(), "config.json")
+	data := `{"version":1,"scalePercent":110,"notificationsEnabled":true,"categories":{
 		"normal":{"missions":["Defense"],"nodes":[],"requiem":true},
 		"steelPath":{"missions":[],"nodes":[]},
 		"voidStorms":{"missions":[],"nodes":[]}
@@ -81,40 +81,49 @@ func TestTrayAlwaysOnTop(t *testing.T) {
 		return r
 	}
 	original := bounds()
-	check := func(want bool) {
+	check := func(wantTopmost, wantNotifications bool) {
 		t.Helper()
-		tr := tray{dashboard: w.hwnd}
+		tr := tray{dashboard: w.hwnd, controller: w.controller}
 		menu := tr.createMenu(true)
-		var label [32]uint16
-		user32.NewProc("GetMenuStringW").Call(menu, toggleTopmost, uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)), 0)
-		state := user32.NewProc("GetMenuState")
-		pin, _, _ := state.Call(menu, toggleTopmost, 0)
-		startup, _, _ := state.Call(menu, toggleStartup, 0)
-		user32.NewProc("DestroyMenu").Call(menu)
-		if windows.UTF16ToString(label[:]) != "Always on top" || (pin&8 != 0) != want || startup&8 == 0 {
-			t.Fatalf("incorrect tray menu, want always on top %t and startup checked", want)
+		defer user32.NewProc("DestroyMenu").Call(menu)
+		checkItem := func(id uintptr, wantLabel string, checked bool) {
+			t.Helper()
+			var label [32]uint16
+			user32.NewProc("GetMenuStringW").Call(menu, id, uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)), 0)
+			state, _, _ := user32.NewProc("GetMenuState").Call(menu, id, 0)
+			if windows.UTF16ToString(label[:]) != wantLabel || (state&8 != 0) != checked {
+				t.Fatalf("want tray item %q checked %t", wantLabel, checked)
+			}
 		}
+		checkItem(toggleNotifications, "Notifications", wantNotifications)
+		checkItem(toggleTopmost, "Always on top", wantTopmost)
+		checkItem(toggleStartup, "Start with Windows", true)
 		style, _, _ := user32.NewProc("GetWindowLongW").Call(w.hwnd, ^uintptr(19))
 		visible, _, _ := user32.NewProc("IsWindowVisible").Call(w.hwnd)
-		if (style&8 != 0) != want || visible != 0 || bounds() != original {
-			t.Fatalf("expected hidden, unmoved dashboard with topmost %t, style %#x", want, style)
+		if (style&8 != 0) != wantTopmost || visible != 0 || bounds() != original {
+			t.Fatalf("expected hidden, unmoved dashboard with topmost %t, style %#x", wantTopmost, style)
 		}
 	}
-	check(false)
-	for _, want := range []bool{true, false} {
-		tr := tray{dashboard: w.hwnd}
+	check(false, true)
+	toggle := func(id uintptr, topmost, notifications bool) {
+		t.Helper()
+		tr := tray{dashboard: w.hwnd, controller: w.controller}
 		go func() {
-			tr.menuCommand(toggleTopmost, true)
+			tr.menuCommand(id, true)
 			post.Call(tr.dashboard, stopDashboard, 0, 0)
 		}()
 		if err := w.loop(); err != nil {
 			t.Fatal(err)
 		}
-		check(want)
+		check(topmost, notifications)
 		w.destroy()
 		w = launch()
-		check(want)
+		check(topmost, notifications)
 	}
+	toggle(toggleNotifications, false, false)
+	toggle(toggleTopmost, true, false)
+	toggle(toggleNotifications, true, true)
+	toggle(toggleTopmost, false, true)
 }
 
 func TestScaledDashboard(t *testing.T) {

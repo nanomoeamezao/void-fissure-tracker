@@ -165,6 +165,12 @@ func (w *dashboard) paint() {
 	}
 	gdi.NewProc("BitBlt").Call(dc, 0, 0, uintptr(w.width), uintptr(w.height), c.dc, 0, 0, 0xcc0020)
 }
+func (w *dashboard) showSettingsError(err error) {
+	if err != nil {
+		w.view.SettingsError = err.Error()
+		w.sync()
+	}
+}
 func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	switch msg {
 	case wmMinMax:
@@ -197,6 +203,9 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	case showDashboard:
 		w.open()
 		return 0
+	case toggleDashboardNotifications:
+		w.showSettingsError(w.controller.ToggleNotifications())
+		return 0
 	case toggleDashboardTopmost:
 		const hwndTopmost, hwndNotTopmost = ^uintptr(0), ^uintptr(1)
 		const swpNoActivate, swpNoMove, swpNoSize = 0x10, 2, 1
@@ -210,10 +219,7 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			return 0
 		}
 		w.prefs.AlwaysOnTop = after == hwndTopmost
-		if err := w.controller.Change(w.controller.View().Watch); err != nil {
-			w.view.SettingsError = err.Error()
-			w.sync()
-		}
+		w.showSettingsError(w.controller.Change(w.controller.View().Watch))
 		return 0
 	case viewChanged:
 		if w.shown {

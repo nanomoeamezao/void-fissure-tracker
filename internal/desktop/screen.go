@@ -209,7 +209,7 @@ func warnings(v tracker.View) []string {
 		lines = append(lines, line)
 	}
 	if v.SettingsError != "" {
-		lines = append(lines, "Watchlist changes are in memory only. "+v.SettingsError)
+		lines = append(lines, "Settings changes are in memory only. "+v.SettingsError)
 	}
 	if v.NotificationError != "" {
 		lines = append(lines, "Windows notification failed. "+v.NotificationError)

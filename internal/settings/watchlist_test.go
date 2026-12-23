@@ -25,12 +25,14 @@ func checkDefaultScale(t *testing.T, path string) map[string]json.RawMessage {
 }
 
 func TestMissing(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "sub", "watch.json")
+	p := filepath.Join(t.TempDir(), "sub", "config.json")
 	w, prefs, err := Load(p)
-	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop || !reflect.DeepEqual(w, fissure.Defaults()) {
+	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop || !prefs.NotificationsEnabled || !reflect.DeepEqual(w, fissure.Defaults()) {
 		t.Fatal(w, prefs, err)
 	}
-	checkDefaultScale(t, p)
+	if fields := checkDefaultScale(t, p); string(fields["notificationsEnabled"]) != "true" {
+		t.Fatal("notifications must default to on")
+	}
 	for k := range w {
 		w[k] = fissure.Selection{Missions: []string{}, Nodes: []string{}}
 	}
@@ -58,7 +60,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "watch.json")
+	p := filepath.Join(t.TempDir(), "config.json")
 	data := `{"version":1,"extra":true,"categories":{
 		"normal":{"missions":["Defense"],"nodes":[]},
 		"steelPath":{"missions":[],"nodes":["SolNode232"]},
@@ -68,7 +70,7 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, prefs, err := Load(p)
-	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop {
+	if err != nil || prefs.ScalePercent != 100 || prefs.AlwaysOnTop || !prefs.NotificationsEnabled {
 		t.Fatal(prefs, err)
 	}
 	if fields := checkDefaultScale(t, p); string(fields["extra"]) != "true" {
@@ -92,7 +94,7 @@ func TestLegacyWatchlistExcludesRequiem(t *testing.T) {
 func TestScaleKeepsFilters(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	for value, want := range map[string]int{"75": 75, "87": 87, "100": 100, "200": 200, "0": 100, "74": 100, "201": 100, "1.5": 100, "null": 100, `"large"`: 100} {
-		data := `{"version":1,"scalePercent":` + value + `,"categories":{
+		data := `{"version":1,"notificationsEnabled":false,"scalePercent":` + value + `,"categories":{
 			"normal":{"missions":["Defense"],"nodes":[]},
 			"steelPath":{"missions":[],"nodes":[]},
 			"voidStorms":{"missions":[],"nodes":[]}
@@ -101,7 +103,7 @@ func TestScaleKeepsFilters(t *testing.T) {
 			t.Fatal(err)
 		}
 		w, prefs, err := Load(p)
-		if err != nil || prefs.ScalePercent != want || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+		if err != nil || prefs.ScalePercent != want || prefs.NotificationsEnabled || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
 			t.Errorf("scalePercent %s gave %d, watch %v, error %v", value, prefs.ScalePercent, w, err)
 		}
 		if got, err := os.ReadFile(p); err != nil || string(got) != data {

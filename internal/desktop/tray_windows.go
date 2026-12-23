@@ -19,21 +19,22 @@ var (
 )
 
 const (
-	trayClass     = "VoidFissures.Tray"
-	trayCallback  = 0x8001
-	showExisting  = 0x8002
-	wmTimer       = 0x113
-	retryTimer    = 1
-	wmClose       = 0x10
-	wmDestroy     = 2
-	leftUp        = 0x202
-	rightUp       = 0x205
-	openWindow    = 1
-	toggleStartup = 2
-	exitApp       = 3
-	openMenu      = 4
-	restoreIcon   = 5
-	toggleTopmost = 6
+	trayClass           = "VoidFissures.Tray"
+	trayCallback        = 0x8001
+	showExisting        = 0x8002
+	wmTimer             = 0x113
+	retryTimer          = 1
+	wmClose             = 0x10
+	wmDestroy           = 2
+	leftUp              = 0x202
+	rightUp             = 0x205
+	openWindow          = 1
+	toggleStartup       = 2
+	exitApp             = 3
+	openMenu            = 4
+	restoreIcon         = 5
+	toggleTopmost       = 6
+	toggleNotifications = 7
 )
 
 type windowClass struct {
@@ -71,7 +72,7 @@ type tray struct {
 	icon                iconData
 	created             uint32
 	exe                 string
-	power               func(tracker.Signal)
+	controller          *tracker.Controller
 	open, quit          func()
 	done                chan struct{}
 	maintain            func()
@@ -181,6 +182,7 @@ func (t *tray) createMenu(startup bool) uintptr {
 		user32.NewProc("AppendMenuW").Call(menu, flags, id, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(label))))
 	}
 	add(openWindow, "Open", false)
+	add(toggleNotifications, "Notifications", t.controller.View().NotificationsEnabled)
 	add(toggleTopmost, "Always on top", isTopmost(t.dashboard))
 	add(toggleStartup, "Start with Windows", startup)
 	add(exitApp, "Quit", false)
@@ -204,6 +206,8 @@ func (t *tray) menuCommand(cmd uintptr, startup bool) {
 	switch cmd {
 	case openWindow:
 		go t.open()
+	case toggleNotifications:
+		post.Call(t.dashboard, toggleDashboardNotifications, 0, 0)
 	case toggleTopmost:
 		post.Call(t.dashboard, toggleDashboardTopmost, 0, 0)
 	case toggleStartup:
@@ -216,7 +220,7 @@ func (t *tray) menuCommand(cmd uintptr, startup bool) {
 }
 func (t *tray) handle(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	if signal, ok := powerSignal(msg, wParam); ok {
-		t.power(signal)
+		t.controller.Power(signal)
 		return 1
 	}
 	if msg == wmDestroy {

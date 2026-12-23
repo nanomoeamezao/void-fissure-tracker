@@ -23,8 +23,11 @@ func newController(path string, hooks tracker.Hooks) (*tracker.Controller, *sett
 			w[mode] = fissure.Selection{Nodes: []string{}, Missions: []string{}}
 		}
 	}
-	hooks.Save = func(w fissure.Watch) error { return settings.Save(path, w, prefs) }
-	c := tracker.New(w, hooks)
+	hooks.Save = func(w fissure.Watch, notificationsEnabled bool) error {
+		prefs.NotificationsEnabled = notificationsEnabled
+		return settings.Save(path, w, prefs)
+	}
+	c := tracker.New(w, prefs.NotificationsEnabled, hooks)
 	if err != nil {
 		c.BlockSave(err)
 	}
@@ -54,7 +57,7 @@ func Run(startHidden bool) error {
 	w := &dashboard{screen: newScreen(catalog)}
 	source := feed.Client{URL: feed.URL, HTTP: http.DefaultClient, Catalog: catalog}
 	var noticeErr error
-	ctrl, prefs := newController(filepath.Join(cfg, "VoidFissures", "watchlist.json"), tracker.Hooks{
+	ctrl, prefs := newController(filepath.Join(cfg, "VoidFissures", "config.json"), tracker.Hooks{
 		Fetch:        source.Fetch,
 		SleepCounter: sleepCounter,
 		Notify: func(e fissure.Event, valid func() bool) error {
@@ -73,7 +76,7 @@ func Run(startHidden bool) error {
 	hwnd := w.hwnd
 	noticeErr = setupNotifications()
 	ctrl.NotificationSetup(noticeErr)
-	t := tray{dashboard: hwnd, power: ctrl.Power,
+	t := tray{dashboard: hwnd, controller: ctrl,
 		open: func() { post.Call(hwnd, showDashboard, 0, 0) },
 		quit: func() { post.Call(hwnd, stopDashboard, 0, 0) },
 		done: make(chan struct{}),

@@ -15,15 +15,17 @@ import (
 const defaultScale = 100
 
 type Preferences struct {
-	ScalePercent int
-	AlwaysOnTop  bool
+	ScalePercent         int
+	AlwaysOnTop          bool
+	NotificationsEnabled bool
 }
 
 type file struct {
-	Version      int             `json:"version"`
-	ScalePercent json.RawMessage `json:"scalePercent"`
-	AlwaysOnTop  json.RawMessage `json:"alwaysOnTop"`
-	Categories   fissure.Watch   `json:"categories"`
+	Version              int             `json:"version"`
+	ScalePercent         json.RawMessage `json:"scalePercent"`
+	AlwaysOnTop          json.RawMessage `json:"alwaysOnTop"`
+	NotificationsEnabled json.RawMessage `json:"notificationsEnabled"`
+	Categories           fissure.Watch   `json:"categories"`
 }
 
 func Validate(w fissure.Watch) error {
@@ -39,7 +41,7 @@ func Validate(w fissure.Watch) error {
 	return nil
 }
 func Load(path string) (fissure.Watch, Preferences, error) {
-	prefs := Preferences{ScalePercent: defaultScale}
+	prefs := Preferences{ScalePercent: defaultScale, NotificationsEnabled: true}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		w := fissure.Defaults()
@@ -53,12 +55,13 @@ func Load(path string) (fissure.Watch, Preferences, error) {
 		return nil, prefs, err
 	}
 	if f.Version != 1 {
-		return nil, prefs, fmt.Errorf("unsupported watchlist version %d", f.Version)
+		return nil, prefs, fmt.Errorf("unsupported config version %d", f.Version)
 	}
 	if err = Validate(f.Categories); err != nil {
 		return nil, prefs, err
 	}
 	prefs.AlwaysOnTop = string(f.AlwaysOnTop) == "true"
+	prefs.NotificationsEnabled = string(f.NotificationsEnabled) != "false"
 	if f.ScalePercent == nil {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -86,10 +89,11 @@ func Save(path string, w fissure.Watch, prefs Preferences) error {
 		categories[k] = s
 	}
 	return write(path, file{
-		Version:      1,
-		ScalePercent: json.RawMessage(strconv.Itoa(prefs.ScalePercent)),
-		AlwaysOnTop:  json.RawMessage(strconv.FormatBool(prefs.AlwaysOnTop)),
-		Categories:   categories,
+		Version:              1,
+		ScalePercent:         json.RawMessage(strconv.Itoa(prefs.ScalePercent)),
+		AlwaysOnTop:          json.RawMessage(strconv.FormatBool(prefs.AlwaysOnTop)),
+		NotificationsEnabled: json.RawMessage(strconv.FormatBool(prefs.NotificationsEnabled)),
+		Categories:           categories,
 	})
 }
 
@@ -102,7 +106,7 @@ func write(path string, value any) error {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "watchlist-*.tmp")
+	tmp, err := os.CreateTemp(dir, "config-*.tmp")
 	if err != nil {
 		return err
 	}

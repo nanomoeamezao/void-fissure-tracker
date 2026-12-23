@@ -13,25 +13,27 @@ import (
 type Hooks struct {
 	SleepCounter func() (uint64, bool)
 	Fetch        func(context.Context) (feed.Snapshot, time.Duration, error)
-	Save         func(fissure.Watch) error
+	Save         func(fissure.Watch, bool) error
 	Notify       func(fissure.Event, func() bool) error
 	Publish      func(View)
 }
 type View struct {
-	Revision          uint64                     `json:"revision"`
-	Active            []fissure.Event            `json:"active"`
-	NextOmnia         map[fissure.Mode]time.Time `json:"nextOmnia"`
-	Watch             fissure.Watch              `json:"watch"`
-	LastSuccess       time.Time                  `json:"lastSuccess"`
-	Loading           bool                       `json:"loading"`
-	Paused            bool                       `json:"paused"`
-	FeedError         string                     `json:"feedError"`
-	SettingsError     string                     `json:"settingsError"`
-	NotificationError string                     `json:"notificationError"`
+	Revision             uint64                     `json:"revision"`
+	Active               []fissure.Event            `json:"active"`
+	NextOmnia            map[fissure.Mode]time.Time `json:"nextOmnia"`
+	Watch                fissure.Watch              `json:"watch"`
+	LastSuccess          time.Time                  `json:"lastSuccess"`
+	Loading              bool                       `json:"loading"`
+	Paused               bool                       `json:"paused"`
+	FeedError            string                     `json:"feedError"`
+	SettingsError        string                     `json:"settingsError"`
+	NotificationsEnabled bool                       `json:"notificationsEnabled"`
+	NotificationError    string                     `json:"notificationError"`
 }
 type edit struct {
-	w      fissure.Watch
-	result chan error
+	w                   fissure.Watch
+	toggleNotifications bool
+	result              chan error
 }
 type result struct {
 	generation uint64
@@ -49,14 +51,20 @@ type Controller struct {
 	blocked error
 }
 
-func New(w fissure.Watch, hooks Hooks) *Controller {
-	return &Controller{hooks: hooks, edits: make(chan edit), done: make(chan struct{}), power: gate{counter: hooks.SleepCounter, changed: make(chan struct{}, 1)}, view: View{Watch: w.Clone(), Active: []fissure.Event{}, Loading: true}}
+func New(w fissure.Watch, notificationsEnabled bool, hooks Hooks) *Controller {
+	return &Controller{
+		hooks: hooks, edits: make(chan edit), done: make(chan struct{}),
+		power: gate{counter: hooks.SleepCounter, changed: make(chan struct{}, 1)},
+		view:  View{Watch: w.Clone(), Active: []fissure.Event{}, Loading: true, NotificationsEnabled: notificationsEnabled},
+	}
 }
 func (c *Controller) BlockSave(err error) { c.blocked = err; c.view.SettingsError = err.Error() }
 func (c *Controller) NotificationSetup(err error) {
 	if err != nil {
 		c.mu.Lock()
-		c.view.NotificationError = err.Error()
+		if c.view.NotificationsEnabled {
+			c.view.NotificationError = err.Error()
+		}
 		c.mu.Unlock()
 	}
 }
@@ -66,7 +74,13 @@ func (c *Controller) View() View {
 	return c.view
 }
 func (c *Controller) Change(w fissure.Watch) error {
-	e := edit{w.Clone(), make(chan error, 1)}
+	return c.change(edit{w: w.Clone()})
+}
+func (c *Controller) ToggleNotifications() error {
+	return c.change(edit{toggleNotifications: true})
+}
+func (c *Controller) change(e edit) error {
+	e.result = make(chan error, 1)
 	select {
 	case c.edits <- e:
 		return <-e.result
@@ -109,11 +123,16 @@ func (s *session) publish() {
 	}
 }
 func (s *session) change(e edit) {
-	s.state.SetWatch(e.w)
-	s.view.Watch = e.w
+	if e.toggleNotifications {
+		s.view.NotificationsEnabled = !s.view.NotificationsEnabled
+		s.view.NotificationError = ""
+	} else {
+		s.state.SetWatch(e.w)
+		s.view.Watch = e.w
+	}
 	err := s.c.blocked
 	if err == nil && s.c.hooks.Save != nil {
-		err = s.c.hooks.Save(e.w)
+		err = s.c.hooks.Save(s.view.Watch, s.view.NotificationsEnabled)
 	}
 	s.view.SettingsError = ""
 	if err != nil {
@@ -123,7 +142,7 @@ func (s *session) change(e edit) {
 	e.result <- err
 }
 func (s *session) send(events []fissure.Event) {
-	if s.c.hooks.Notify == nil {
+	if !s.view.NotificationsEnabled || s.c.hooks.Notify == nil {
 		return
 	}
 	ctx, epoch := s.ctx, s.generation

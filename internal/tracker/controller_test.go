@@ -13,7 +13,7 @@ import (
 
 func launch(t *testing.T, h Hooks) *Controller {
 	t.Helper()
-	c := New(fissure.Defaults(), h)
+	c := New(fissure.Defaults(), true, h)
 	go c.Run(t.Context())
 	synctest.Wait()
 	return c
@@ -158,7 +158,7 @@ func TestEdits(t *testing.T) {
 		var saved []fissure.Watch
 		c := launch(t, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
 			return current(active("a", -time.Second)), 0, nil
-		}, Save: func(w fissure.Watch) error {
+		}, Save: func(w fissure.Watch, _ bool) error {
 			saved = append(saved, w)
 			if len(saved) == 2 {
 				return errors.New("locked")
@@ -184,7 +184,7 @@ func TestEdits(t *testing.T) {
 func TestLoadFault(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		writes := 0
-		c := New(nil, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) { return current(), 0, nil }, Save: func(fissure.Watch) error { writes++; return nil }})
+		c := New(nil, true, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) { return current(), 0, nil }, Save: func(fissure.Watch, bool) error { writes++; return nil }})
 		c.BlockSave(errors.New("invalid data"))
 		go c.Run(t.Context())
 		synctest.Wait()
@@ -203,7 +203,7 @@ func TestBoundaryDuringSave(t *testing.T) {
 			Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
 				return current(active("a", time.Second)), 0, nil
 			},
-			Save:   func(fissure.Watch) error { time.Sleep(2 * time.Second); return nil },
+			Save:   func(fissure.Watch, bool) error { time.Sleep(2 * time.Second); return nil },
 			Notify: func(fissure.Event, func() bool) error { sends++; return nil },
 		})
 		if err := c.Change(fissure.Defaults()); err != nil {
@@ -212,6 +212,41 @@ func TestBoundaryDuringSave(t *testing.T) {
 		synctest.Wait()
 		if sends != 1 {
 			t.Fatal("missed activation during save", sends)
+		}
+	})
+}
+func TestMutedMatchesStaySilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var alerts []string
+		future := active("timer", 30*time.Second)
+		muted := active("refresh", 45*time.Second)
+		next := active("next", 90*time.Second)
+		start := time.Now()
+		c := launch(t, Hooks{
+			Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+				if time.Now().Equal(start) {
+					return current(future), 0, nil
+				}
+				return current(future, muted, next), 0, nil
+			},
+			Notify: func(e fissure.Event, valid func() bool) error {
+				alerts = append(alerts, e.ID)
+				return nil
+			},
+		})
+		if err := c.ToggleNotifications(); err != nil {
+			t.Fatal(err)
+		}
+		wait(time.Minute)
+		if len(c.View().Active) == 0 || len(alerts) != 0 {
+			t.Fatal("muting should keep tracking without alerts", c.View(), alerts)
+		}
+		if err := c.ToggleNotifications(); err != nil {
+			t.Fatal(err)
+		}
+		wait(time.Minute)
+		if len(alerts) != 1 || alerts[0] != "next" {
+			t.Fatal("expected only the new activation", alerts)
 		}
 	})
 }
@@ -242,7 +277,7 @@ func TestNotificationBatch(t *testing.T) {
 }
 func TestNotificationRegistration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c := New(fissure.Defaults(), Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) { return current(), 0, nil }})
+		c := New(fissure.Defaults(), true, Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) { return current(), 0, nil }})
 		c.NotificationSetup(errors.New("registration denied"))
 		go c.Run(t.Context())
 		synctest.Wait()

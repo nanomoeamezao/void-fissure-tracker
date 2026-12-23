@@ -30,7 +30,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "watchlist.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	synctest.Test(t, func(t *testing.T) {
 		count := 0
 		var alerts []string
