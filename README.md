@@ -1,6 +1,8 @@
 # Void Fissures
 
-Launch `dist\VoidFissures.exe` on Windows 10 or 11 x64. The Go executable includes the native Win32 interface and English mission catalog. It works without WebView2, a Warframe account or administrator privileges.
+Void Fissures is a Windows tray app for tracking Warframe fissures and Void Storms. It was made entirely by Astra.
+
+On Windows 10 or 11 x64, [download and run `VoidFissures.exe`](https://github.com/nanomoeamezao/void-fissure-tracker/releases/latest/download/VoidFissures.exe). If you build from source, launch `dist\VoidFissures.exe`. The Go executable includes the native Win32 interface and English mission catalog. It works without WebView2, a Warframe account or administrator privileges.
 
 ## Using the tracker
 
