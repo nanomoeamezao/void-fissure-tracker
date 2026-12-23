@@ -229,8 +229,12 @@ func (w *dashboard) handle(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case wmTimer:
 		if wp == clockTimer && w.needsClock() {
-			w.refresh(time.Now())
-			w.sync()
+			if w.missionsTicking() {
+				w.refresh(time.Now())
+				w.sync()
+			} else {
+				w.redraw()
+			}
 		}
 		return 0
 	case wmEditColor:

@@ -64,12 +64,12 @@ func TestIndirectNodeLabelsFit(t *testing.T) {
 				t.Errorf("%d dpi clips narrow header %s", dpi, label)
 			}
 		}
-		for _, row := range s.catalog[0] {
+		for _, row := range s.options[0] {
 			if c.widthOf(row.name, regular) > width {
 				t.Errorf("%d dpi clips mission %s", dpi, row.name)
 			}
 		}
-		for _, row := range s.catalog[1] {
+		for _, row := range s.options[1] {
 			region, via := c.coverageLabel(row, width)
 			if c.widthOf(row.name, regular) > width || c.widthOf(via, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
 				t.Errorf("%d dpi clips %s %s / %s", dpi, row.name, region, via)
@@ -112,7 +112,7 @@ func TestNativePaint(t *testing.T) {
 	defer runtime.UnlockOSThread()
 	s := testScreen(t)
 	s.view.Watch, _ = s.toggle(action{kind: requiemToggle, col: 0})
-	now := time.Unix(100, 0)
+	now := time.Date(2026, 12, 23, 13, 0, 0, 0, time.UTC)
 	s.view.NextOmnia = map[fissure.Mode]time.Time{
 		fissure.Normal:    now.Add(112 * time.Minute),
 		fissure.SteelPath: now.Add(4 * time.Minute),
@@ -143,6 +143,15 @@ func TestNativePaint(t *testing.T) {
 			}
 			if colors[0x1a222f] < 1000 || colors[0x232f3f] < 1000 || colors[0xeef2f8] < 10 {
 				t.Error("empty native frame", dpi, filters, colors[0xeef2f8])
+			}
+			if colors[rankColors["S"]] == 0 {
+				t.Error("missing S-tier Arbitration", dpi, filters)
+			}
+			if filters {
+				width := l.arbitration.width() - c.widthOf("Arbitration", medium) - 10
+				if c.widthOf("Void Armageddon", bold) > width || c.widthOf("F tier", medium)+12+c.widthOf("1:00:00", mono) > width {
+					t.Errorf("long Arbitration or countdown clips at %d dpi", dpi)
+				}
 			}
 			if filters && (colors[0x92caff] < 100 || colors[0xffcb87] < 100 || colors[0xc6a9ff] < 100) {
 				t.Error("missing selection fills", dpi)

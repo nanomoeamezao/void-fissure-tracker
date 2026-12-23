@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -244,6 +245,68 @@ func TestRequiemEdits(t *testing.T) {
 	}
 }
 
+func TestArbitrationFilter(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	path := filepath.Join(t.TempDir(), "config.json")
+	c, prefs := newController(path, tracker.Hooks{Fetch: func(context.Context) (feed.Snapshot, time.Duration, error) {
+		return feed.Snapshot{At: time.Now()}, 0, nil
+	}})
+	go c.Run(t.Context())
+	w := &dashboard{screen: testScreen(t), controller: c}
+	if err := w.create(prefs); err != nil {
+		t.Fatal(err)
+	}
+	defer w.destroy()
+	w.update(c.View())
+	w.activate(action{kind: filterTab}, c)
+	w.frame = w.layout(708, 352)
+	for i, r := range w.frame.ranks {
+		w.choose(w.frame.hit(w.screen, r.midX(), r.midY()), false)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved struct{ MinArbitrationRank string }
+		if err := json.Unmarshal(data, &saved); err != nil || saved.MinArbitrationRank != fissure.ArbitrationRanks[i] {
+			t.Fatal("wrong saved minimum", i, saved, err)
+		}
+		w.activate(action{kind: activeTab}, c)
+		at := time.Date(2026, 12, 23, 17, 0, 0, 0, time.UTC)
+		for _, test := range []struct {
+			at      time.Time
+			rank    string
+			visible bool
+		}{
+			{at.Add(-time.Hour), "F", i == 0},
+			{at, "C", i <= 2},
+			{at.Add(time.Hour), "A", i <= 4},
+			{at.Add(-4 * time.Hour), "S", true},
+		} {
+			mission, rank, remaining := w.arbitration(test.at)
+			if remaining != "1:00:00" {
+				t.Fatalf("minimum %s, scheduled %s, countdown %q", saved.MinArbitrationRank, test.rank, remaining)
+			}
+			if (mission != "") != test.visible || (test.visible && rank != test.rank) || (!test.visible && rank != "") {
+				t.Fatalf("minimum %s, scheduled %s, got %q %q", saved.MinArbitrationRank, test.rank, mission, rank)
+			}
+		}
+		w.activate(action{kind: filterTab}, c)
+	}
+	w.focus = w.moveFocus(w.frame, action{kind: filterTab}, 1)
+	if !w.key(0x25, false) || w.focus != (action{kind: rankChoice, col: 4}) {
+		t.Fatal("left arrow did not select A from S", w.focus)
+	}
+	w.activate(action{kind: requiemToggle, col: 0}, c)
+	if err := c.ToggleNotifications(); err != nil {
+		t.Fatal(err)
+	}
+	restarted, saved := newController(path, tracker.Hooks{})
+	if v := restarted.View(); !v.Watch[fissure.Normal].Requiem || v.NotificationsEnabled || saved.MinArbitrationRank != 4 {
+		t.Fatal("lost filter or tray setting on restart", saved, v)
+	}
+}
+
 func TestFocusAndScroll(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true
@@ -251,6 +314,10 @@ func TestFocusAndScroll(t *testing.T) {
 	s.rebuild()
 	l := s.layout(1148, 550)
 	a := s.moveFocus(l, action{kind: filterTab}, 1)
+	if a.kind != rankChoice {
+		t.Fatal(a)
+	}
+	a = s.moveFocus(l, a, 1)
 	if a.kind != searchBox {
 		t.Fatal(a)
 	}
@@ -265,14 +332,13 @@ func TestFocusAndScroll(t *testing.T) {
 }
 func TestCountdownLifecycle(t *testing.T) {
 	s := testScreen(t)
-	s.active[0] = []fissure.Event{{End: time.Now().Add(time.Hour)}}
 	w := &dashboard{screen: s}
 	if w.needsClock() {
 		t.Fatal("hidden clock")
 	}
 	w.shown = true
 	if !w.needsClock() {
-		t.Fatal("visible clock missing")
+		t.Fatal("Arbitration clock missing without active matches")
 	}
 	w.minimized = true
 	if w.needsClock() {
@@ -280,7 +346,11 @@ func TestCountdownLifecycle(t *testing.T) {
 	}
 	w.minimized = false
 	s.filters = true
+	if !w.needsClock() {
+		t.Fatal("Arbitration clock missing on Filters")
+	}
+	s.view.Paused = true
 	if w.needsClock() {
-		t.Fatal("filters clock running")
+		t.Fatal("clock running while paused")
 	}
 }

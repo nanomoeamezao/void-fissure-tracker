@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 	"voidfissures/internal/assets"
 )
+
+var ArbitrationRanks = [...]string{"F", "D", "C", "B", "A", "S"}
 
 type Node struct {
 	Name     string `json:"name"`
@@ -14,18 +17,26 @@ type Node struct {
 	Railjack bool   `json:"railjack"`
 }
 type Catalog struct {
-	Nodes    map[string]Node `json:"nodes"`
-	missions map[string]string
+	Nodes        map[string]Node `json:"nodes"`
+	missions     map[string]string
+	arbitrations struct {
+		Start time.Time
+		Nodes []struct{ ID, Rank string }
+		Hours []uint8
+	}
 }
 
 func LoadCatalog() (Catalog, error) {
-	c := Catalog{make(map[string]Node), make(map[string]string)}
+	c := Catalog{Nodes: make(map[string]Node), missions: make(map[string]string)}
 	var nodes map[string]struct{ Value, Type string }
 	var types map[string]struct{ Value string }
 	if err := json.Unmarshal([]byte(assets.Files["data/solNodes.json"]), &nodes); err != nil {
 		return c, err
 	}
 	if err := json.Unmarshal([]byte(assets.Files["data/missionTypes.json"]), &types); err != nil {
+		return c, err
+	}
+	if err := json.Unmarshal([]byte(assets.Files["data/arbitrations.json"]), &c.arbitrations); err != nil {
 		return c, err
 	}
 	for id, r := range types {
@@ -64,4 +75,14 @@ func (c Catalog) Resolve(id, raw string) Node {
 		n.Mission = m
 	}
 	return n
+}
+
+func (c Catalog) Arbitration(at time.Time) (mission, rank string) {
+	a := &c.arbitrations
+	hour := int(at.Sub(a.Start) / time.Hour)
+	if at.Before(a.Start) || hour >= len(a.Hours) || int(a.Hours[hour]) >= len(a.Nodes) {
+		return "", ""
+	}
+	node := a.Nodes[a.Hours[hour]]
+	return c.Nodes[node.ID].Mission, node.Rank
 }

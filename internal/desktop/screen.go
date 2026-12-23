@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"voidfissures/internal/fissure"
+	"voidfissures/internal/settings"
 	"voidfissures/internal/tracker"
 )
 
@@ -21,7 +22,9 @@ type filterRow struct {
 }
 type screen struct {
 	view          tracker.View
-	catalog, rows [2][]filterRow
+	prefs         *settings.Preferences
+	catalog       fissure.Catalog
+	options, rows [2][]filterRow
 	expanded      [2]bool
 	query         string
 	filters       bool
@@ -34,11 +37,11 @@ func fold(value string) string {
 }
 
 func newScreen(catalog fissure.Catalog) *screen {
-	s := &screen{}
+	s := &screen{catalog: catalog, prefs: &settings.Preferences{}}
 	types := map[string][3]bool{}
 	for id, n := range catalog.Nodes {
 		available := [3]bool{!n.Railjack, !n.Railjack, n.Railjack}
-		s.catalog[1] = append(s.catalog[1], filterRow{id: id, name: n.Name, region: n.Region, mission: n.Mission, modes: available})
+		s.options[1] = append(s.options[1], filterRow{id: id, name: n.Name, region: n.Region, mission: n.Mission, modes: available})
 		a := types[n.Mission]
 		for i, ok := range available {
 			a[i] = a[i] || ok
@@ -46,10 +49,10 @@ func newScreen(catalog fissure.Catalog) *screen {
 		types[n.Mission] = a
 	}
 	for name, a := range types {
-		s.catalog[0] = append(s.catalog[0], filterRow{id: name, name: name, modes: a})
+		s.options[0] = append(s.options[0], filterRow{id: name, name: name, modes: a})
 	}
 	pins := fissure.Defaults()
-	for kind, rows := range s.catalog {
+	for kind, rows := range s.options {
 		var priority []string
 		for _, m := range modes {
 			for _, id := range keys(pins[m], kind) {
@@ -97,7 +100,7 @@ func (s *screen) viaMission(r filterRow) [3]bool {
 }
 
 func (s *screen) rebuild() {
-	for kind, list := range s.catalog {
+	for kind, list := range s.options {
 		rows := s.rows[kind][:0]
 		for _, r := range list {
 			if s.query != "" {
@@ -171,7 +174,23 @@ func (s *screen) refresh(now time.Time) {
 	}
 }
 func (s *screen) total() int { return len(s.active[0]) + len(s.active[1]) + len(s.active[2]) }
-func (s *screen) ticking() bool {
+
+func (s *screen) arbitration(now time.Time) (mission, rank, remaining string) {
+	mission, rank = s.catalog.Arbitration(now)
+	if mission == "" {
+		return "Unavailable", "", ""
+	}
+	remaining = countdown(now.Truncate(time.Hour).Add(time.Hour).Sub(now))
+	if slices.Index(fissure.ArbitrationRanks[:], rank) < s.prefs.MinArbitrationRank {
+		if s.filters {
+			return "Below minimum", "", remaining
+		}
+		return "", "", remaining
+	}
+	return mission, rank, remaining
+}
+
+func (s *screen) missionsTicking() bool {
 	return !s.filters && !s.view.Paused && (s.total() > 0 || len(s.view.NextOmnia) > 0)
 }
 func countdown(d time.Duration) string {

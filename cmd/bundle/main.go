@@ -11,7 +11,7 @@ import (
 func main() {
 	var b strings.Builder
 	b.WriteString("package assets\n\nvar Files=map[string]string{\n")
-	for _, path := range []string{"data/solNodes.json", "data/missionTypes.json", "data/source.json", "data/LICENSE"} {
+	for _, path := range []string{"data/solNodes.json", "data/missionTypes.json", "data/arbitrations.json", "data/source.json", "data/LICENSE"} {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			panic(err)

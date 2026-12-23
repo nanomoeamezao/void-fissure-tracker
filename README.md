@@ -8,11 +8,15 @@ On Windows 10 or 11 x64, [download and run `VoidFissures.exe`](https://github.co
 
 **Active** lists matching missions in separate columns for Normal, Steel Path and Void Storms.
 
+Beside **Filters**, **Arbitration** shows the current mission type, its community rank for farming Vitus Essence and the time until the next hourly rotation. The rank depends on the node. Arbitrations do not count toward **Active** or trigger notifications.
+
 The first successful scan is silent. After that, the tracker sends one Windows notification per new matching event ID, even if two rules match. The tracker never replays alerts when you edit filters. Windows notification settings and Do Not Disturb apply.
 
 ### Choose what to watch
 
 In **Filters**, search the full catalog by mission type, node or region. Select **Show more** to browse.
+
+Choose **Min rank** to show only Arbitrations at or above that rank. **F** shows all six ranks. **B** shows B, A and S. The tracker saves the letter as `minArbitrationRank` in `config.json`. Below that rank, both tabs keep the countdown and **Filters** shows **Below minimum**.
 
 A mission matches if you select its type **or** its node in that column. Select Tuvul Commons alone to watch just that node. Add Void Cascade to include Fornax. Defense and Mobile Defense have separate filters.
 
@@ -47,6 +51,7 @@ For each mode, the tracker uses the latest end time of all current non-Tau Omnia
 | **Ctrl+Tab** | Switch screens |
 | **Tab** or **Shift+Tab** | Move between controls |
 | **Space** | Toggle a checkbox |
+| **Left** or **Right** | Change the focused minimum Arbitration rank |
 
 To see more rows, scroll over a column or drag its scrollbar.
 
@@ -105,5 +110,9 @@ go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico data/VoidFissures.ico -o 
 ## Sources
 
 The catalog uses [WFCD warframe-worldstate-data at 80675d2](https://github.com/WFCD/warframe-worldstate-data/tree/80675d208f81e33e1c8360c0d6825ea6ed91dedd). The [revision](data/source.json) and [MIT license](data/LICENSE) ship in the executable. To refresh, update both JSON catalogs and the associated revision and license together, then rebuild and check the live feed.
+
+The [bundled Arbitration schedule](data/arbitrations.json) uses [browse.wf](https://browse.wf/arbys.txt) and the [Arbitration Goons rankings](https://arbi.guide/) published in [browse.wf's node table](https://github.com/calamity-inc/browse.wf/blob/8ab90d8e591fc898dc57a7e404a1c333e12997c2/supplemental-data/arbyTiers.js). It follows browse.wf in assigning F to nodes without a letter grade, including Survival and Disruption, which the guide treats as special cases.
+
+The tracker uses the PC clock and works offline for Arbitrations. Each entry in `hours` indexes `nodes` from zero, starting at `start` in UTC. The schedule ends on October 12, 2029 at 08:00 UTC. After that the tracker shows **Unavailable**. A game rotation change or revised community rankings may require new data and a rebuild sooner.
 
 [Tenno Tools](https://github.com/makelon/worldstate-server/tree/master/src/readers) informed the handling of Railjack missions. [Warframe Hub](https://github.com/WFCD/warframe-hub) inspired the three columns, tier ordering and event deduplication. Neither service is needed to run the tracker.

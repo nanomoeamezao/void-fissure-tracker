@@ -19,28 +19,71 @@ const (
 
 var accents = [3]uint32{0x92caff, 0xffcb87, 0xc6a9ff}
 var tierColors = map[string]uint32{"Lith": 0xe7a987, "Meso": 0xbdd1e2, "Neo": 0xf3cf83, "Axi": 0xc2affa, "Omnia": 0x7fe6d7, "Requiem": 0xfc999e}
+var rankColors = map[string]uint32{"F": 0xbdd1e2, "D": 0xff9f86, "C": 0xffbf81, "B": 0xffde85, "A": 0x8fe6ac, "S": 0x7fe6e9}
+
+func (c *canvas) segments(first, last box) {
+	r := box{first.left - 4, first.top - 4, last.right + 4, last.bottom + 4}
+	c.fill(r, border, 8)
+	c.fill(c.inside(r), 0x101721, 7)
+}
+
+func (c *canvas) segment(b box, selected, hovered, focused bool) uint32 {
+	if focused {
+		c.fill(b.inset(-2), focusColor, 6)
+	}
+	color := uint32(0x101721)
+	ink := uint32(0xadbbcc)
+	if hovered {
+		color = 0x243042
+	}
+	if selected {
+		color = 0x354359
+		ink = foreground
+	}
+	c.fill(b, color, 5)
+	return ink
+}
+
+func (c *canvas) arbitration(r box, mission, rank, remaining string) {
+	c.text(r, "Arbitration", medium, muted, left)
+	r.left += c.widthOf("Arbitration", medium) + 10
+	font, ink := bold, uint32(foreground)
+	if rank == "" {
+		font, ink = regular, muted
+	}
+	width := c.widthOf(mission, font)
+	detail := 12 + c.widthOf("1:00:00", mono)
+	if rank != "" {
+		detail += 19 + c.widthOf(rank+" tier", medium)
+	}
+	value := r
+	if width+detail > r.width() {
+		r.bottom, value.top = r.midY(), r.midY()
+	} else if mission != "" {
+		value.left += width
+		if rank != "" {
+			value.left += 8
+			c.text(value, "·", medium, muted, left)
+			value.left += 11
+		} else {
+			value.left += 12
+		}
+	}
+	c.text(r, mission, font, ink, left)
+	if rank != "" {
+		c.text(value, rank+" tier", medium, rankColors[rank], left)
+		value.left += c.widthOf(rank+" tier", medium) + 12
+	}
+	c.text(value, remaining, mono, 0xc3cedc, left)
+}
 
 func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 	bounds := box{0, 0, l.width + 1, l.height + 1}
 	c.fill(bounds, 0x101622, 0)
-	nav := box{l.tabs[0].left - 4, l.tabs[0].top - 4, l.tabs[1].right + 4, l.tabs[1].bottom + 4}
-	c.fill(nav, border, 8)
-	c.fill(c.inside(nav), 0x101721, 7)
+	c.segments(l.tabs[0], l.tabs[1])
 	for i, b := range l.tabs {
 		a := action{kind: activeTab + i}
-		if focus == a {
-			c.fill(b.inset(-2), focusColor, 6)
-		}
-		color := uint32(0x101721)
-		ink := uint32(0xadbbcc)
-		if hover == a {
-			color = 0x243042
-		}
-		if s.filters == (i == 1) {
-			color = 0x354359
-			ink = foreground
-		}
-		c.fill(b, color, 5)
+		ink := c.segment(b, s.filters == (i == 1), a == hover, a == focus)
 		if i == 1 {
 			c.text(b, "Filters", medium, ink, center)
 			continue
@@ -54,11 +97,21 @@ func (c *canvas) draw(s *screen, l layout, now time.Time, hover, focus action) {
 		c.text(b.span(x, w+2), "Active", medium, ink, left)
 		c.text(b.span(x+w+6, b.right-x-w-6), count, medium, 0xffda8b, left)
 	}
+	mission, rank, remaining := s.arbitration(now)
+	c.arbitration(l.arbitration, mission, rank, remaining)
 	for i, line := range l.warnings {
 		r := l.warningRow
 		c.text(r.band(r.top+i*r.height(), r.height()), line, regular, 0xffb298, left)
 	}
 	if s.filters {
+		first := l.ranks[0]
+		c.text(first.span(l.arbitration.right, first.left-l.arbitration.right-14), "Min rank", medium, foreground, right)
+		c.segments(first, l.ranks[len(l.ranks)-1])
+		for i, b := range l.ranks {
+			a := action{kind: rankChoice, col: i}
+			ink := c.segment(b.span(b.left+1, b.width()-2), i == s.prefs.MinArbitrationRank, a == hover, a == focus)
+			c.text(b, fissure.ArbitrationRanks[i], medium, ink, center)
+		}
 		c.text(l.search.span(17, l.requiem[0].left-17), "Include Requiem", medium, foreground, left)
 		for col, r := range l.requiem {
 			target := action{kind: requiemToggle, col: col}

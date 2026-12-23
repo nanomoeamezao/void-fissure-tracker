@@ -18,6 +18,7 @@ type Preferences struct {
 	ScalePercent         int
 	AlwaysOnTop          bool
 	NotificationsEnabled bool
+	MinArbitrationRank   int
 }
 
 type file struct {
@@ -25,6 +26,7 @@ type file struct {
 	ScalePercent         json.RawMessage `json:"scalePercent"`
 	AlwaysOnTop          json.RawMessage `json:"alwaysOnTop"`
 	NotificationsEnabled json.RawMessage `json:"notificationsEnabled"`
+	MinArbitrationRank   json.RawMessage `json:"minArbitrationRank"`
 	Categories           fissure.Watch   `json:"categories"`
 }
 
@@ -62,6 +64,10 @@ func Load(path string) (fissure.Watch, Preferences, error) {
 	}
 	prefs.AlwaysOnTop = string(f.AlwaysOnTop) == "true"
 	prefs.NotificationsEnabled = string(f.NotificationsEnabled) != "false"
+	var rank string
+	if json.Unmarshal(f.MinArbitrationRank, &rank) == nil {
+		prefs.MinArbitrationRank = max(0, slices.Index(fissure.ArbitrationRanks[:], rank))
+	}
 	if f.ScalePercent == nil {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -80,6 +86,9 @@ func Save(path string, w fissure.Watch, prefs Preferences) error {
 	if err := Validate(w); err != nil {
 		return err
 	}
+	if prefs.MinArbitrationRank < 0 || prefs.MinArbitrationRank >= len(fissure.ArbitrationRanks) {
+		return errors.New("invalid minimum Arbitration rank")
+	}
 	categories := w.Clone()
 	for k, s := range categories {
 		slices.Sort(s.Nodes)
@@ -93,6 +102,7 @@ func Save(path string, w fissure.Watch, prefs Preferences) error {
 		ScalePercent:         json.RawMessage(strconv.Itoa(prefs.ScalePercent)),
 		AlwaysOnTop:          json.RawMessage(strconv.FormatBool(prefs.AlwaysOnTop)),
 		NotificationsEnabled: json.RawMessage(strconv.FormatBool(prefs.NotificationsEnabled)),
+		MinArbitrationRank:   json.RawMessage(strconv.Quote(fissure.ArbitrationRanks[prefs.MinArbitrationRank])),
 		Categories:           categories,
 	})
 }

@@ -156,17 +156,17 @@ func TestActiveColumns(t *testing.T) {
 	if s.total() != 1 {
 		t.Fatal(s.active)
 	}
-	if !s.ticking() {
+	if !s.missionsTicking() {
 		t.Fatal("countdown stopped")
 	}
 	s.filters = true
-	if s.ticking() {
+	if s.missionsTicking() {
 		t.Fatal("countdown during filters")
 	}
 	s.filters = false
 	s.view.Paused = true
-	if s.ticking() {
-		t.Fatal("countdown while suspended")
+	if s.missionsTicking() {
+		t.Fatal("mission countdown while suspended")
 	}
 	for d, want := range map[time.Duration]string{time.Second / 2: "00:01", 599 * time.Second: "09:59", 3601 * time.Second: "1:00:01", 0: ""} {
 		if got := countdown(d); got != want {
@@ -174,6 +174,30 @@ func TestActiveColumns(t *testing.T) {
 		}
 	}
 }
+func TestArbitrationCountdown(t *testing.T) {
+	s := testScreen(t)
+	s.prefs.MinArbitrationRank = 4
+	at := time.Date(2026, 12, 23, 18, 0, 0, 0, time.UTC)
+	for _, filters := range []bool{false, true} {
+		s.filters = filters
+		before := at.Add(-time.Millisecond)
+		mission, rank, remaining := s.arbitration(before)
+		if rank != "" || remaining != "00:01" || (!filters && mission != "") || (filters && mission != "Below minimum") {
+			t.Fatal("filtered Arbitration lost its timer or leaked details", mission, rank, remaining)
+		}
+		mission, rank, remaining = s.arbitration(at)
+		if mission != "Defense" || rank != "A" || remaining != "1:00:00" {
+			t.Fatal("wrong rotation at the hour", mission, rank, remaining)
+		}
+		if _, _, remaining = s.arbitration(at.Add(time.Second)); remaining != "59:59" {
+			t.Fatal("countdown did not advance", remaining)
+		}
+	}
+	if _, _, remaining := s.arbitration(time.Time{}); remaining != "" {
+		t.Fatal("countdown outside the schedule", remaining)
+	}
+}
+
 func TestRefreshWarning(t *testing.T) {
 	v := tracker.View{FeedError: "Refresh timed out.", LastSuccess: time.Date(2026, 12, 22, 14, 23, 1, 0, time.Local)}
 	if got := warnings(v); !slices.Equal(got, []string{"Last updated 14:23:01 · Refresh timed out. Retrying automatically."}) {

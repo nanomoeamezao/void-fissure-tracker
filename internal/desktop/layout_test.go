@@ -149,7 +149,7 @@ func TestOmniaBelowMissions(t *testing.T) {
 	s := testScreen(t)
 	now := time.Now()
 	s.view.NextOmnia = map[fissure.Mode]time.Time{fissure.Normal: now.Add(time.Hour), fissure.SteelPath: now.Add(time.Minute)}
-	if !s.ticking() || s.total() != 0 {
+	if !s.missionsTicking() || s.total() != 0 {
 		t.Fatal("estimates should tick without counting as matches")
 	}
 	s.active[1] = make([]fissure.Event, 10)
@@ -165,7 +165,7 @@ func TestOmniaBelowMissions(t *testing.T) {
 		}
 	}
 	s.filters = true
-	if s.layout(708, 360).omnia != [2]box{} || s.ticking() {
+	if s.layout(708, 360).omnia != [2]box{} || s.missionsTicking() {
 		t.Fatal("estimates leaked into Filters")
 	}
 }
@@ -180,8 +180,8 @@ func TestMinimumActiveWindowAt80Percent(t *testing.T) {
 	check := func(width, height int) {
 		t.Helper()
 		l := s.layout(width, height)
-		if r, n := l.warningRow, len(l.warnings); n > 0 && (r.left < l.tabs[1].right || r.top+n*r.height() > l.panels[0].top) {
-			t.Errorf("%d warnings overlap tabs or missions", n)
+		if r, n := l.warningRow, len(l.warnings); n > 0 && (r.top < l.arbitration.bottom || r.left < l.tabs[1].right || r.top+n*r.height() > l.panels[0].top) {
+			t.Errorf("%d warnings overlap Arbitration, tabs or missions", n)
 		}
 		for i, p := range l.panels {
 			if p.limit() != 0 || p.bottom > l.height {

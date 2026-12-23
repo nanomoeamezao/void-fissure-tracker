@@ -112,6 +112,24 @@ func TestScaleKeepsFilters(t *testing.T) {
 	}
 }
 
+func TestArbitrationRankDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	for _, value := range []string{`"E"`, `"SS"`, `null`, `3`} {
+		data := `{"version":1,"scalePercent":80,"minArbitrationRank":` + value + `,"categories":{
+			"normal":{"missions":["Defense"],"nodes":[]},
+			"steelPath":{"missions":[],"nodes":[]},
+			"voidStorms":{"missions":[],"nodes":[]}
+		}}`
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		w, prefs, err := Load(path)
+		if err != nil || prefs.MinArbitrationRank != 0 || prefs.ScalePercent != 80 || !w.Matches(fissure.Event{Mode: fissure.Normal, Mission: "Defense"}) {
+			t.Fatalf("invalid rank %s lost preferences or filters: %+v %v %v", value, prefs, w, err)
+		}
+	}
+}
+
 func TestInvalid(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "watch.json")
 	for _, s := range []string{"{", `{"version":1,"categories":{}}`, `{"version":2}`} {

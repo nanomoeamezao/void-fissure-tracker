@@ -6,7 +6,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"voidfissures/internal/settings"
+	"voidfissures/internal/fissure"
 	"voidfissures/internal/tracker"
 )
 
@@ -33,7 +33,6 @@ type dashboard struct {
 	hwnd, edit, editBrush, editFont uintptr
 	arrow, hand                     uintptr
 	dpi, width, height              int
-	prefs                           *settings.Preferences
 	frame                           layout
 	shown, minimized, clock         bool
 	editing, tracking               bool
@@ -79,7 +78,7 @@ func (s *screen) moveFocus(l layout, a action, by int) action {
 	return next
 }
 
-func (w *dashboard) needsClock() bool { return w.shown && !w.minimized && w.ticking() }
+func (w *dashboard) needsClock() bool { return w.shown && !w.minimized && !w.view.Paused }
 func (w *dashboard) timer() {
 	if w.clock == w.needsClock() {
 		return
@@ -134,7 +133,14 @@ func (w *dashboard) choose(a action, keyboard bool) {
 		return
 	}
 	setFocus.Call(w.hwnd)
-	w.activate(a, w.controller)
+	if a.kind == rankChoice {
+		if a.col >= 0 && a.col < len(fissure.ArbitrationRanks) && a.col != w.prefs.MinArbitrationRank {
+			w.prefs.MinArbitrationRank = a.col
+			w.showSettingsError(w.controller.Change(w.controller.View().Watch))
+		}
+	} else {
+		w.activate(a, w.controller)
+	}
 	w.hover = action{}
 	w.sync()
 }
@@ -335,6 +341,11 @@ func (w *dashboard) key(code uintptr, editing bool) bool {
 		step := 1
 		if code == 0x25 {
 			step = -1
+		}
+		if w.focus.kind == rankChoice {
+			n := len(w.frame.ranks)
+			w.choose(action{kind: rankChoice, col: (w.focus.col + step + n) % n}, true)
+			return true
 		}
 		w.focus = w.moveFocus(w.frame, w.focus, step)
 		if w.focus.kind == searchBox {

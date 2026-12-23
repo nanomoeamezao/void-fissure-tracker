@@ -1,4 +1,10 @@
 {
   "repository": "https://github.com/WFCD/warframe-worldstate-data",
-  "revision": "80675d208f81e33e1c8360c0d6825ea6ed91dedd"
+  "revision": "80675d208f81e33e1c8360c0d6825ea6ed91dedd",
+  "arbitrations": {
+    "schedule": "https://browse.wf/arbys.txt",
+    "scheduleSha256": "007b46e6cf4d879e20f815ccc1e03b6dad4a58018959f8541fad37f385ee2cb4",
+    "ranks": "https://github.com/calamity-inc/browse.wf/blob/8ab90d8e591fc898dc57a7e404a1c333e12997c2/supplemental-data/arbyTiers.js",
+    "credit": "browse.wf and Arbitration Goons (https://arbi.guide/)"
+  }
 }
