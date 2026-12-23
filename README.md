@@ -6,17 +6,59 @@ On Windows 10 or 11 x64, [download and run `VoidFissures.exe`](https://github.co
 
 ## Using the tracker
 
-- **Active** shows matching missions by category. When fissures overlap on the same node with the same mission type, mode and tier, only the one with the most time left appears and counts toward the total. Closing the window keeps the tracker running. Click the tray icon or run the executable again to reopen Active.
-- **Void Storms** published early appear separately and count toward the total. Their purple **Starts in** countdown switches to time remaining at launch. Notifications still wait until the storm starts.
-- **Next Omnia** under Normal and Steel Path shows the estimated local start and countdown for each mode’s next wave. The estimate uses the latest expiry across all current non-Tau Omnia fissures in that mode, including those hidden by filters. It subtracts 4 minutes 30 seconds and rounds to the nearest observed server tick, about 3 seconds past each minute. The next wave may have no matching missions.
-- **Filters** searches the full catalog by mission type, node or region. Use **Show more** to browse. A checked type **or** a checked node qualifies in its column. Selecting only Tuvul Commons limits that rule to that node. Checking Void Cascade also includes Fornax. Enabling Defense keeps Mobile Defense separate.
-- A colored bar inside a node checkbox means the selected mission type covers that node. The line under the node names the type, such as **Via Void Cascade**. Click the box to watch the node directly. Clearing that check leaves any matching mission type in effect. A plain dash without a box means the mode is unavailable.
-- **Include Requiem** has separate checkboxes for Normal and Steel Path. Both start off, including for existing watchlists. Check one to show and receive alerts for Requiem fissures that match a selected mission type or node in that mode. Other tiers and Void Storms are unaffected.
-- **Ctrl+F** focuses search. **Ctrl+Tab** switches screens. Use Tab or Shift+Tab to move between controls and Space to toggle a checkbox. Scroll over a column or drag its scrollbar to browse more rows.
-- Alchemy, Disruption, Void Cascade, Belenus, Ani and Mot start enabled on both Normal and Steel Path. Void Storms starts with Luckless Expanse, Enkidu Ice Drifts, Fenton's Field and Lu-Yan. Defense starts off. Some catalog entries may never appear as fissures.
-- The first successful scan is silent. New matching event IDs produce one Windows notification each, including events that match two rules. Editing filters never replays alerts. Windows notification preferences and Do Not Disturb apply.
-- Right-click the tray icon for **Open**, **Always on top**, **Start with Windows** or **Quit**. **Always on top** keeps the dashboard above ordinary windows. The app saves your choice as `alwaysOnTop` in `watchlist.json` and restores it at launch. It defaults to off.
-- **Start with Windows** registers the executable with `--startup` under the current user's Run key. It opens in the tray at sign-in. Disable it before moving the file or removing the app.
+**Active** lists matching missions in separate columns for Normal, Steel Path and Void Storms.
+
+The first successful scan is silent. After that, the tracker sends one Windows notification per new matching event ID, even if two rules match. The tracker never replays alerts when you edit filters. Windows notification settings and Do Not Disturb apply.
+
+### Choose what to watch
+
+In **Filters**, search the full catalog by mission type, node or region. Select **Show more** to browse.
+
+A mission matches if you select its type **or** its node in that column. Select Tuvul Commons alone to watch just that node. Add Void Cascade to include Fornax. Defense and Mobile Defense have separate filters.
+
+A colored bar in a node's checkbox means you already watch that node through a mission type. The label below the node names the type, for example **Via Void Cascade**.
+
+Check the box to watch the node directly. If you clear it, the mission type still applies. A dash in place of a checkbox means the mode is unavailable.
+
+Normal and Steel Path each have an **Include Requiem** checkbox. Both default to off, even for existing watchlists. To see matching Requiem fissures and receive alerts, check the box for that mode. Other tiers and Void Storms stay the same.
+
+| Column | Default selections |
+| --- | --- |
+| Normal and Steel Path | Alchemy, Disruption, Void Cascade, Belenus, Ani and Mot |
+| Void Storms | Luckless Expanse, Enkidu Ice Drifts, Fenton's Field and Lu-Yan |
+
+Defense starts off. Some entries in the catalog may never appear as fissures.
+
+### Read the timers
+
+Fissures can overlap on the same node. If the mission type, mode and tier also match, the tracker shows and counts only the fissure with the most time left.
+
+If the feed lists a storm early, **Void Storms** shows it separately and counts it toward the total. The purple **Starts in** countdown switches to time remaining when the storm starts. The tracker waits until then to send an alert.
+
+Under Normal and Steel Path, **Next Omnia** shows the estimated local start time and a countdown for each mode's next wave. The next wave may have no missions that match your filters.
+
+For each mode, the tracker uses the latest end time of all current non-Tau Omnia fissures, even those your filters hide. It subtracts 4 minutes 30 seconds and rounds to the nearest observed server tick, about 3 seconds past each minute.
+
+### Navigate the tracker
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+F** | Focus the search box |
+| **Ctrl+Tab** | Switch screens |
+| **Tab** or **Shift+Tab** | Move between controls |
+| **Space** | Toggle a checkbox |
+
+To see more rows, scroll over a column or drag its scrollbar.
+
+### Use the tray icon
+
+The tracker keeps running when you close the window. To reopen **Active**, click the tray icon or run the executable again.
+
+Right-click the tray icon for **Open**, **Always on top**, **Start with Windows** or **Quit**.
+
+**Always on top** keeps the dashboard above ordinary windows. It defaults to off. The tracker saves your choice as `alwaysOnTop` in `watchlist.json` and restores it at launch.
+
+**Start with Windows** opens the tracker in the tray at sign-in. It registers the executable with `--startup` under the current user's Run key. Before you move the executable or remove the app, disable **Start with Windows**.
 
 ## Data and sleep
 
