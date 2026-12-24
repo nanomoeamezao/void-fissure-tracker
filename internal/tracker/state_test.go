@@ -99,6 +99,35 @@ func TestBoundary(t *testing.T) {
 	ids(t, s.Active(at(100)))
 	ids(t, s.Tick(at(100)))
 }
+func TestOmniaFiltersOnCoralAndFornax(t *testing.T) {
+	catalog, err := fissure.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := feed.Decode([]byte(`{"Time":10,"ActiveMissions":[
+		{"_id":{"$oid":"coral"},"Node":"TauNode155","MissionType":"MT_DEFENSE","Modifier":"VoidT6",
+		 "Activation":{"$date":{"$numberLong":"1000"}},"Expiry":{"$date":{"$numberLong":"60000"}}},
+		{"_id":{"$oid":"fornax"},"Node":"TauNode124","MissionType":"MT_SURVIVAL","Modifier":"VoidT6","Hard":true,
+		 "Activation":{"$date":{"$numberLong":"1000"}},"Expiry":{"$date":{"$numberLong":"70000"}}}
+	],"VoidStorms":[]}`), catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewState(fissure.Watch{
+		fissure.Normal:    {Missions: []string{"Harvest"}},
+		fissure.SteelPath: {Missions: []string{"Survival"}},
+	})
+	if _, err := s.Apply(snap, snap.At); err != nil {
+		t.Fatal(err)
+	}
+	ids(t, s.Active(snap.At), "coral", "fornax")
+	s.SetWatch(fissure.Watch{
+		fissure.Normal:    {Missions: []string{"Defense"}},
+		fissure.SteelPath: {Nodes: []string{"TauNode124"}},
+	})
+	ids(t, s.Active(snap.At), "fornax")
+}
+
 func TestActiveOverlap(t *testing.T) {
 	s := NewState(fissure.Defaults())
 	first := fissure.Event{ID: "first", Mode: fissure.Normal, NodeID: "TauNode104", Mission: "Void Cascade", Tier: "Omnia", Start: at(1), End: at(70)}

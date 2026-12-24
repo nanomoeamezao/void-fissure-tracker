@@ -71,6 +71,9 @@ func (c Catalog) Resolve(id, raw string) Node {
 	if !ok {
 		n = Node{Name: id, Mission: "Unknown", Railjack: strings.HasPrefix(id, "CrewBattleNode")}
 	}
+	if n.Mission == "Harvest" && raw == "MT_DEFENSE" {
+		return n
+	}
 	if m := c.missions[raw]; m != "" && m != "Unknown" {
 		n.Mission = m
 	}
