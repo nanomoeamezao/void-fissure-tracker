@@ -36,11 +36,47 @@ func fold(value string) string {
 	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(value), "’", "'"))
 }
 
+func filterModes(id string, n fissure.Node) [3]bool {
+	if strings.HasPrefix(id, "ClanNode") {
+		return [3]bool{}
+	}
+	switch id {
+	case "SolNode71", "SolNode186", "SolNode192",
+		"CrewBattleNode505", "CrewBattleNode510", "CrewBattleNode551", "CrewBattleNode552":
+		return [3]bool{}
+	}
+	switch n.Region {
+	case "Mercury":
+		return [3]bool{}
+	case "Uranus", "Lua", "Zariman", "Deimos":
+		switch id {
+		case "SolNode64", "SolNode122", "SolNode309", "SolNode310", "SolNode230", "SolNode232", "SolNode717", "SolNode718":
+			return [3]bool{true, true, false}
+		}
+		return [3]bool{}
+	}
+	switch n.Mission {
+	case "Extermination", "Spy", "Survival":
+		return [3]bool{!n.Railjack, !n.Railjack, n.Railjack}
+	case "Skirmish", "Volatile":
+		return [3]bool{false, false, n.Railjack}
+	case "Capture":
+		return [3]bool{!n.Railjack, false, false}
+	case "Alchemy", "Assault", "Convoy", "Defense", "Disruption", "Excavation", "Harvest",
+		"Hive", "Interception", "Mobile Defense", "Rescue", "Sabotage", "Void Cascade", "Void Flood":
+		return [3]bool{!n.Railjack, !n.Railjack, false}
+	}
+	return [3]bool{}
+}
+
 func newScreen(catalog fissure.Catalog) *screen {
 	s := &screen{catalog: catalog, prefs: &settings.Preferences{}}
 	types := map[string][3]bool{}
 	for id, n := range catalog.Nodes {
-		available := [3]bool{!n.Railjack, !n.Railjack, n.Railjack}
+		available := filterModes(id, n)
+		if available == [3]bool{} {
+			continue
+		}
 		s.options[1] = append(s.options[1], filterRow{id: id, name: n.Name, region: n.Region, mission: n.Mission, modes: available})
 		a := types[n.Mission]
 		for i, ok := range available {
@@ -86,7 +122,7 @@ func keys(sel fissure.Selection, kind int) []string {
 	return sel.Nodes
 }
 func (s *screen) checked(kind int, r filterRow, col int) bool {
-	return slices.Contains(keys(s.view.Watch[modes[col]], kind), r.id)
+	return r.modes[col] && slices.Contains(keys(s.view.Watch[modes[col]], kind), r.id)
 }
 
 func (s *screen) viaMission(r filterRow) [3]bool {

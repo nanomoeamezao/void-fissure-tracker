@@ -225,15 +225,18 @@ func (c *canvas) label(r box, name, region string, f face) {
 	c.text(r, region, small, muted, left)
 }
 
-func (c *canvas) coverageLabel(row filterRow, width int) (region, via string) {
+func (c *canvas) nodeLabel(row filterRow, width int, via bool) (region, detail string) {
 	if row.region != "" && c.widthOf(row.name, regular)+6+c.widthOf(row.region, small) > width {
-		detail := row.region + " · via " + row.mission
-		if c.widthOf(detail, small) > width {
-			detail = row.region + " · " + row.mission
+		prefix := row.region + " · "
+		if via && c.widthOf(prefix+"via "+row.mission, small) <= width {
+			prefix += "via "
 		}
-		return "", detail
+		return "", prefix + row.mission
 	}
-	return row.region, "Via " + row.mission
+	if via {
+		return row.region, "Via " + row.mission
+	}
+	return row.region, row.mission
 }
 
 func (c *canvas) rule(s *screen, p panel, r box, kind, index int, hover, focus action) {
@@ -245,13 +248,11 @@ func (c *canvas) rule(s *screen, p panel, r box, kind, index int, hover, focus a
 	var via [3]bool
 	if kind == 1 {
 		via = s.viaMission(row)
-	}
-	if via != [3]bool{} {
-		region, detail := c.coverageLabel(row, label.width())
+		region, detail := c.nodeLabel(row, label.width(), via != [3]bool{})
 		c.label(label.band(r.midY()-18, 18), row.name, region, regular)
 		c.text(label.band(r.midY(), 17), detail, small, muted, left)
 	} else {
-		c.label(label, row.name, row.region, regular)
+		c.text(label, row.name, regular, foreground, left)
 	}
 	for col, enabled := range row.modes {
 		if !enabled {

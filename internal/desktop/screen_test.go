@@ -52,6 +52,89 @@ func TestFilterCatalog(t *testing.T) {
 	}
 }
 
+func TestFissureFiltersByMode(t *testing.T) {
+	s := testScreen(t)
+	s.expanded[0] = true
+	s.search("")
+	both := []string{
+		"Alchemy", "Assault", "Convoy", "Defense", "Disruption", "Excavation", "Extermination",
+		"Harvest", "Hive", "Interception", "Mobile Defense", "Rescue", "Sabotage", "Spy",
+		"Survival", "Void Cascade", "Void Flood",
+	}
+	for col, want := range [][]string{
+		slices.Concat(both, []string{"Capture"}),
+		both,
+		{"Extermination", "Skirmish", "Spy", "Survival", "Volatile"},
+	} {
+		var got []string
+		for _, row := range s.rows[0] {
+			if row.modes[col] {
+				got = append(got, row.name)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s filters: got %v, want %v", modeNames[col], got, want)
+		}
+	}
+}
+
+func TestIneligibleSavedFilters(t *testing.T) {
+	s := testScreen(t)
+	s.update(tracker.View{Watch: fissure.Watch{
+		fissure.SteelPath:  {Missions: []string{"The Perita Rebellion", "Capture"}, Nodes: []string{"TauNode154", "SolNode908", "ClanNode23"}},
+		fissure.VoidStorms: {Nodes: []string{"CrewBattleNode510"}},
+	}})
+	if len(s.rows[0]) != 4 || len(s.rows[1]) != 7 {
+		t.Fatal("unavailable selections appeared in collapsed filters", s.rows)
+	}
+	for _, query := range []string{"perita rebellion", "silica", "arva vector", "orphix", "mirror defense"} {
+		s.search(query)
+		if len(s.rows[0])+len(s.rows[1]) != 0 {
+			t.Errorf("unexpected matches for %q: %v", query, s.rows)
+		}
+	}
+	s.search("perita")
+	if len(s.rows[1]) != 2 || s.rows[1][0].name != "Basalt" || s.rows[1][1].name != "Coral" {
+		t.Fatal(s.rows[1])
+	}
+	s.search("stribog")
+	if len(s.rows[1]) != 1 || s.rows[1][0].mission != "Sabotage" {
+		t.Fatal(s.rows[1])
+	}
+}
+
+func TestFissureNodeSearch(t *testing.T) {
+	s := testScreen(t)
+	for _, name := range []string{
+		"Gian Point", "Ruse War Field", "Ganalen's Grave", "Rya", "Vesper", "Phithale", "Tikoloshe",
+		"Montes", "Erpo", "Syrtis", "Galilea", "Pandora", "Caelus", "Salacia", "Kepler", "Desdemona",
+		"Gabii", "Seimeni", "Hieracon", "Ur",
+	} {
+		s.search(name)
+		if slices.ContainsFunc(s.rows[1], func(r filterRow) bool { return r.name == name }) {
+			t.Errorf("unavailable node %q still listed", name)
+		}
+	}
+	for region, want := range map[string][]string{
+		"Lua":     {"Circulus", "Yuvarium"},
+		"Zariman": {"Everview Arc", "Tuvul Commons"},
+		"Deimos":  {"Cambire", "Persto"},
+		"Mercury": {},
+		"Uranus":  {"Stephano", "Umbriel"},
+	} {
+		s.search(region)
+		var got []string
+		for _, row := range s.rows[1] {
+			got = append(got, row.name)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s nodes: got %v, want %v", region, got, want)
+		}
+	}
+}
+
 func TestNodeCoverage(t *testing.T) {
 	s := testScreen(t)
 	s.search("tuvul")

@@ -14,13 +14,15 @@ The first successful scan is silent. After that, the tracker sends one Windows n
 
 ### Choose what to watch
 
-In **Filters**, search the full catalog by mission type, node or region. Select **Show more** to browse.
+In **Filters**, search by mission type, node or region. Select **Show more** to browse. Each column offers only mission types seen in that mode's fissures or Void Storms.
+
+The node list excludes Mercury, Dark Sectors, Archwing missions, retired nodes and event-only missions. On Uranus, only Stephano and Umbriel appear. Ganymede and Sover Strait remain available despite having no recorded fissures in the sampled history.
 
 Choose **Min rank** to show only Arbitrations at or above that rank. **F** shows all six ranks. **B** shows B, A and S. The tracker saves the letter as `minArbitrationRank` in `config.json`. Below that rank, both tabs keep the countdown and **Filters** shows **Below minimum**.
 
 A mission matches if you select its type **or** its node in that column. Select Tuvul Commons alone to watch just that node. Add Void Cascade to include Fornax. Defense and Mobile Defense have separate filters.
 
-A colored bar in a node's checkbox means you already watch that node through a mission type. The label below the node names the type, for example **Via Void Cascade**.
+Each node shows its mission type on the second line. A colored bar in a checkbox means you already watch the node through that mission type. For example, **Via Void Cascade** means the Void Cascade filter covers the node.
 
 Check the box to watch the node directly. If you clear it, the mission type still applies. A dash in place of a checkbox means the mode is unavailable.
 
@@ -31,7 +33,7 @@ Normal and Steel Path each have an **Include Requiem** checkbox. Both default to
 | Normal and Steel Path | Alchemy, Disruption, Void Cascade, Belenus, Ani and Mot |
 | Void Storms | Luckless Expanse, Enkidu Ice Drifts, Fenton's Field and Lu-Yan |
 
-Defense starts off. Some entries in the catalog may never appear as fissures.
+Defense starts off. Capture is available only on Normal. For Perita, select Harvest for Coral or Convoy for Basalt. Stribog uses the Sabotage filter.
 
 ### Read the timers
 
@@ -110,6 +112,10 @@ go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico data/VoidFissures.ico -o 
 ## Sources
 
 The catalog uses [WFCD warframe-worldstate-data at 80675d2](https://github.com/WFCD/warframe-worldstate-data/tree/80675d208f81e33e1c8360c0d6825ea6ed91dedd). The [revision](data/source.json) and [MIT license](data/LICENSE) ship in the executable. To refresh, update both JSON catalogs and the associated revision and license together, then rebuild and check the live feed.
+
+The mission filters reflect 937 [PC worldstate snapshots](https://github.com/calamity-inc/warframe-worldstate-history/tree/561020b6d7653567c1c5017a40bd40f0aad0d707) through December 23, 2026.
+
+Node availability uses the [Omnia list for Lua, Zariman and Deimos](https://www.warframe.com/en/patch-notes/pc/35-5-0), the [Tau Omnia list](https://www.warframe.com/en/patch-notes/pc/45-0-0), the [PC drop tables](https://warframe-web-assets.nyc3.cdn.digitaloceanspaces.com/uploads/cms/hnfvc0o3jnfvc873njb03enrf56.html) and the [Star Chart export](https://github.com/calamity-inc/warframe-public-export-plus/blob/8ca032d0c3379476c8623d7361ad057a569d0ecc/ExportRegions.json). Update the filters and their tests when rotations change. Arbitrations use the full catalog.
 
 The [bundled Arbitration schedule](data/arbitrations.json) uses [browse.wf](https://browse.wf/arbys.txt) and the [Arbitration Goons rankings](https://arbi.guide/) published in [browse.wf's node table](https://github.com/calamity-inc/browse.wf/blob/8ab90d8e591fc898dc57a7e404a1c333e12997c2/supplemental-data/arbyTiers.js). It follows browse.wf in assigning F to nodes without a letter grade, including Survival and Disruption, which the guide treats as special cases.
 

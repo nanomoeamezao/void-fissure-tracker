@@ -187,8 +187,9 @@ func TestDashboardInput(t *testing.T) {
 	go c.Run(t.Context())
 	s := testScreen(t)
 	s.activate(action{kind: filterTab}, c)
+	collapsed := len(s.rows[1])
 	s.activate(action{kind: expandList, panel: 1}, c)
-	if !s.filters || len(s.rows[1]) < 200 {
+	if !s.filters || len(s.rows[1]) <= collapsed {
 		t.Fatal("failed to expand nodes")
 	}
 	s.activate(action{cell, 0, 3, 1}, c)

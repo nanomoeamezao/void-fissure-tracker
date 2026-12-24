@@ -58,7 +58,9 @@ func LoadCatalog() (Catalog, error) {
 			name = "Lu-Yan"
 		}
 		mission := strings.TrimPrefix(r.Type, "Dark Sector ")
-		mission = strings.TrimSuffix(mission, " (Archwing)")
+		if mission == "Orokin Sabotage" {
+			mission = "Sabotage"
+		}
 		c.Nodes[id] = Node{name, strings.TrimSuffix(region, ")"), mission, rail}
 	}
 	if len(c.Nodes) == 0 || len(c.missions) == 0 {

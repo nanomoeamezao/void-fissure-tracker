@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 	"unsafe"
@@ -44,14 +45,14 @@ func TestRepaintReleasesGDIObjects(t *testing.T) {
 	}
 }
 
-func TestIndirectNodeLabelsFit(t *testing.T) {
+func TestNodeLabelsFit(t *testing.T) {
 	s := testScreen(t)
 	s.filters = true
 	l := s.layout(850, 360)
 	narrow := s.layout(708, 360)
 	p := narrow.panels[1]
 	width := p.cell(0).left - p.left - 20
-	for _, dpi := range []int{72, 78, 84, 96, 120, 144, 192} {
+	for _, dpi := range []int{72, 77, 78, 84, 96, 120, 144, 192} {
 		c, err := newCanvas(834, 360, dpi)
 		if err != nil {
 			t.Fatal(err)
@@ -70,9 +71,14 @@ func TestIndirectNodeLabelsFit(t *testing.T) {
 			}
 		}
 		for _, row := range s.options[1] {
-			region, via := c.coverageLabel(row, width)
-			if c.widthOf(row.name, regular) > width || c.widthOf(via, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
-				t.Errorf("%d dpi clips %s %s / %s", dpi, row.name, region, via)
+			for _, via := range []bool{false, true} {
+				region, detail := c.nodeLabel(row, width, via)
+				if row.mission == "" || !strings.HasSuffix(detail, row.mission) || !strings.Contains(region+detail, row.region) {
+					t.Errorf("missing mission or region for %s: %s / %s", row.name, region, detail)
+				}
+				if c.widthOf(row.name, regular) > width || c.widthOf(detail, small) > width || (region != "" && c.widthOf(row.name, regular)+6+c.widthOf(region, small) > width) {
+					t.Errorf("%d dpi clips %s %s / %s", dpi, row.name, region, detail)
+				}
 			}
 		}
 		c.close()

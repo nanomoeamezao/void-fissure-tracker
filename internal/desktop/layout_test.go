@@ -100,7 +100,7 @@ func TestVirtualRows(t *testing.T) {
 	s.rebuild()
 	l := s.layout(708, 553)
 	p := l.panels[1]
-	if p.count < 200 || p.capacity < 7 || p.capacity > 11 {
+	if p.count <= p.capacity || p.capacity < 7 || p.capacity > 11 {
 		t.Fatal(p)
 	}
 	s.scroll(l, 1, 10000)
